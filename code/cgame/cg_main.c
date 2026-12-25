@@ -215,6 +215,17 @@ vmCvar_t cg_blood;
 vmCvar_t cg_predictItems;
 vmCvar_t cg_deferPlayers;
 vmCvar_t cg_drawTeamOverlay;
+vmCvar_t cg_sofiaTreasureOverlay;
+vmCvar_t cg_sofiaSecretOverlay;
+vmCvar_t cg_sofiaNavOverlay;
+vmCvar_t cg_sofiaObjectiveOverlay;
+vmCvar_t cg_sofiaOverlayAlpha;
+vmCvar_t cg_sofiaOverlayScale;
+vmCvar_t cg_sofiaOverlayMaxDist;
+vmCvar_t cg_sofiaOverlayShowDist;
+vmCvar_t cg_sofiaOverlayFocusOnly;
+vmCvar_t cg_sofiaOverlayOffscreen;
+vmCvar_t cg_sofiaOverlayLOS;
 vmCvar_t cg_enableBreath;
 vmCvar_t cg_autoactivate;
 vmCvar_t cg_useSuggestedWeapons;    //----(SA)	added
@@ -466,6 +477,17 @@ cvarTable_t cvarTable[] = {
 	{&cg_predictItems, "cg_predictItems", "1", CVAR_ARCHIVE},
 	{&cg_deferPlayers, "cg_deferPlayers", "1", CVAR_ARCHIVE},
 	{&cg_drawTeamOverlay, "cg_drawTeamOverlay", "0", CVAR_ARCHIVE},
+	{&cg_sofiaTreasureOverlay, "cg_sofiaTreasureOverlay", "0", CVAR_ARCHIVE},
+	{&cg_sofiaSecretOverlay, "cg_sofiaSecretOverlay", "0", CVAR_ARCHIVE},
+	{&cg_sofiaNavOverlay, "cg_sofiaNavOverlay", "0", CVAR_ARCHIVE},
+	{&cg_sofiaObjectiveOverlay, "cg_sofiaObjectiveOverlay", "0", CVAR_ARCHIVE},
+	{&cg_sofiaOverlayAlpha, "cg_sofiaOverlayAlpha", "1.0", CVAR_ARCHIVE},
+	{&cg_sofiaOverlayScale, "cg_sofiaOverlayScale", "1.0", CVAR_ARCHIVE},
+	{&cg_sofiaOverlayMaxDist, "cg_sofiaOverlayMaxDist", "0", CVAR_ARCHIVE},
+	{&cg_sofiaOverlayShowDist, "cg_sofiaOverlayShowDist", "1", CVAR_ARCHIVE},
+	{&cg_sofiaOverlayFocusOnly, "cg_sofiaOverlayFocusOnly", "1", CVAR_ARCHIVE},
+	{&cg_sofiaOverlayOffscreen, "cg_sofiaOverlayOffscreen", "1", CVAR_ARCHIVE},
+	{&cg_sofiaOverlayLOS, "cg_sofiaOverlayLOS", "0", CVAR_ARCHIVE},
 	{&cg_stats, "cg_stats", "0", 0},
 	{&cg_blinktime, "cg_blinktime", "100", CVAR_ARCHIVE}, //----(SA)	added
 

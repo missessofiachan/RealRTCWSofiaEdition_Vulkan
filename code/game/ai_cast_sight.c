@@ -45,6 +45,8 @@ If you have questions concerning this license or the applicable additional terms
 #include "../botlib/botai.h"          //bot ai interface
 
 #include "ai_cast.h"
+#include "../sofia/game/g_sofia_stealth.h"
+#include "../sofia/game/g_sofia_ai.h"
 
 /*
 Does sight checking for Cast AI's.
@@ -341,9 +343,10 @@ qboolean AICast_CheckVisibility( gentity_t *srcent, gentity_t *destent ) {
 	}
 	//
 	if ( !AICast_VisibleFromPos( srcent->client->ps.origin, srcent->s.number, destent->client->ps.origin, destent->s.number, qtrue ) ) {
-		return qfalse;
+		return G_SofiaStealth_FilterSight( srcent, destent, qfalse );
 	}
 	//
+	return G_SofiaStealth_FilterSight( srcent, destent, qtrue );
 	return qtrue;
 }
 
@@ -581,6 +584,15 @@ void AICast_UpdateNonVisibility( gentity_t *srcent, gentity_t *destent, qboolean
 			vis->chase_marker_count++;
 		}
 	}
+}
+
+void AICast_SofiaDeescalate( int entNum ) {
+	cast_state_t *cs = AICast_GetCastState( entNum );
+	if ( cs && cs->aiState >= AISTATE_COMBAT ) {
+		cs->aiState = AISTATE_ALERT;
+		cs->enemyNum = -1;
+	}
+	G_SofiaAI_OnDeescalate( entNum );
 }
 
 /*

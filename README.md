@@ -60,10 +60,62 @@ The original id Software README that accompanied the RTCW source release is pres
 
 ---
 
-## 🐧 Linux Packages
+# Sofia Edition (`vulkan-restart`)
 
-- **Arch Linux (AUR)** – maintained by *M0Rf30*  
-  https://aur.archlinux.org/packages/realrtcw/
+This branch is a clean rebuild from `upstream/main` with **decoupled `code/renderercommon/`** (preparing for the upcoming `renderer_vk/` Vulkan backend) and the core **Sofia Edition** systems:
 
-- **openSUSE**  
-  https://build.opensuse.org/package/show/games/realrtcw
+## Sofia Edition Systems
+
+- **OpenAL EFX Audio & Acoustics (`snd_sofia_*`):**
+  - **5-ray EFX Occlusion:** Real-time BSP + dynamic `SOLID_BMODEL` door/elevator low-pass filtering (`s_sofiaOcclusion`).
+  - **14-ray Geometry-Driven EFX EAXREVERB:** Continuous room-size, sky-ratio, and surface-absorption reverb (`s_sofiaReverb`).
+  - **Acoustics & Limiter:** Distance-based HF air absorption (`s_sofiaAirAbsorption`), virtual doorway/corner diffraction (`s_sofiaDiffraction`), anti-repetition micro-variation (`s_sofiaMicroVar`), volumetric `AL_SOFT_source_radius` (`s_sofiaSourceRadius`), `ALC_OUTPUT_LIMITER_SOFT` (`s_sofiaLimiter`), blast ducking (`s_sofiaBlastDuck`), and an off-thread ray-trace worker (`snd_sofia_worker`, `CM_RayTraceReadOnly`, thread-safe `cm_patch.c`).
+- **Small-Arms Ballistics (`g_sofia_ballistics`):**
+  - Sub-stepped physical projectile simulation (`g_sofiaBallistics 1`, active when `g_realism 1`) with gravity drop, aerodynamic drag, surface-flag-aware material penetration, shallow-angle ricochet, and per-weapon falloff curves.
+- **Tactical AI, Stealth & Survival (`g_sofia_ai`, `ai_sofia_*`, `g_sofia_stealth`):**
+  - Utility-scored action selection, last-known-position (LKP) belief/memory, room-level portal/doorway squad planner, 1D AI Director pacing, squad morale (`STEADY` / `SHAKEN` / `BROKEN`), contextual squad callouts, and hardcore difficulty presets (`g_sofiaAiHardcore` `0`–`4`).
+  - Gradual stealth suspicion, light/crouch visibility scaling, BSP acoustic path hearing (`g_sofia_acoustic_path_math.h`), and Survival wave-spawning/squad-cohesion fixes (`ai_cast_survival.c`).
+- **World-Space Overlay (`g_sofia_overlay`, `cg_sofia_overlay`):**
+  - Secret, treasure (`GOLD`), navigation (`ENTRY`/`EXIT`), and objective waypoints (`cg_sofiaSecretOverlay`, `cg_sofiaTreasureOverlay`, `cg_sofiaNavOverlay`, `cg_sofiaObjectiveOverlay`) with distance, focus-only, offscreen dots, and optional LOS filtering.
+- **Off-Thread Discord Rich Presence (`cl_sofia_discord`):**
+  - Zero-stall background IPC (`cl_sofiaDiscordRPC 1`) reporting map name, Survival wave, HP%, active weapon, secrets, and gold.
+- **Native Linux Steamshim Launcher (`code/steamshim/launcher/steamshim_parent_linux.c`):**
+  - Native Linux Steam Achievements, Stats, Workshop, and Steam Rich Presence via `./launcher # %command%`.
+- **Engine, Modpack QoL & Profiler (`files.c`, `cvar.c`, `common.c`, `com_sofia_profiler`):**
+  - FNV-1a-verified `pk3cache.dat` (`fs_pk3Cache 1`) and raised file, hash, and CVar table limits for large Workshop/modpack loads (15,000+ files).
+  - Async disk I/O worker (`sys_sofia_asyncio`).
+  - Auto-sized `com_hunkMegs` (`Com_AutoHunkMegs`, `0` = auto-size up to 2048 MB from system RAM) using `size_t` `s_hunkTotal`.
+  - Auto-generated `sofia_cvars.cfg` (`Cvar_WriteSofiaVariables` / `Cvar_RegisterSofiaDefaults`) with inline descriptions for every live Sofia CVar (zero dead CVars).
+  - Default-on `com_sofia_profiler` (`sofia_perf.log`, `sofia_prof`, `sofia_stalls`, `scr_update`/`render_endframe` zones in `cl_scrn.c`, Perfetto trace export via `sofia_prof_dump`).
+- **Renderer & Vulkan Roadmap:**
+  - Upstream `opengl1` (`renderer_sp_opengl1_x86_64.so`) + decoupled `code/renderercommon/` (`tr_common.h`, `tr_font.c`, `tr_image_*.c`, `tr_noise.c`) ready for `renderer_vk/` Vulkan backend development.
+
+---
+
+## `build.sh` Linux Build & Steam Pipeline
+
+`build.sh` orchestrates a reproducible, self-contained Linux build inside a Fedora Distrobox container and stages everything directly into `/var/mnt/nvme-game-1/SteamLibrary/steamapps/common/RealRTCW`:
+
+- **Toolchain:** `gcc` + `-march=native -mtune=native` + `-flto=auto` + `mold` linker + static `mimalloc` allocator + `sccache` compiler caching.
+- **2-Pass PGO (default):** Builds an instrumented binary, runs a 60-second `escape1` training pass (`+set sofia_profiler 0`), then rebuilds with profile-guided optimizations.
+- **Portable Staging:** Builds the native `launcher` (`steamshim_parent_linux.c`), bundles shared libraries into `lib/` (with `libopenal.so.1` and `libsteam_api.so`), patches `DT_RPATH` across all binaries/libraries, and runs a host-side `ldd` verification check.
+
+```bash
+# Fast native build without PGO training
+./build.sh --no-pgo
+
+# Full 2-pass PGO build
+./build.sh
+
+# Run standalone Sofia unit tests (tests/test_sofia_*.c)
+./build.sh --test
+```
+
+**Steam Launch Options** (**Properties → General → Launch Options**):
+```bash
+./launcher # %command%
+```
+
+### Documentation
+- [docs/SOFIA_CVARS.md](docs/SOFIA_CVARS.md) — Live Sofia CVar reference.
+- [docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md](docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md) — In-depth porting guide for Audio, Ballistics, AI/Stealth, and Discord.

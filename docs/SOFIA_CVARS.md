@@ -1,0 +1,147 @@
+# Sofia Edition — Console Variables (CVars)
+
+Open the in-game console (`~`) and use `/seta` so settings are saved permanently to `wolfconfig.cfg` (and auto-documented in `sofia_cvars.cfg`).
+This file lists **only** the live CVars active on the `vulkan-restart` branch.
+
+---
+
+## World-Space Overlay (Secret / Treasure / Nav / Objective Finder)
+
+| CVar | Default | Values | Description |
+| :--- | :---: | :--- | :--- |
+| `cg_sofiaTreasureOverlay` | `0` | `0` / `1` | Shows **GOLD** waypoints (`<dist>m`) for uncollected treasures (`IT_TREASURE`). |
+| `cg_sofiaSecretOverlay` | `0` | `0` / `1` | Shows **SECRET** waypoints (`<dist>m`) for unfound secrets; disappears when triggered. |
+| `cg_sofiaNavOverlay` | `0` | `0` / `1` | Shows **ENTRY** (green) and **EXIT** (orange) waypoints. |
+| `cg_sofiaObjectiveOverlay` | `0` | `0` / `1` | Shows **OBJECTIVE** (violet) waypoints. |
+| `cg_sofiaOverlayAlpha` | `1.0` | `0.1` – `1.5` | Global opacity multiplier for the Sofia overlay. |
+| `cg_sofiaOverlayScale` | `1.0` | `0.5` – `2.5` | Global size multiplier for the Sofia overlay. |
+| `cg_sofiaOverlayMaxDist` | `0` | `0`+ (meters) | Max overlay distance in meters (`0` = unlimited). |
+| `cg_sofiaOverlayShowDist` | `1` | `0` / `1` | Show distance in meters on the overlay pill. |
+| `cg_sofiaOverlayFocusOnly` | `1` | `0` / `1` | `1`: crosshair-focused pill only, `0`: all on-screen markers. |
+| `cg_sofiaOverlayOffscreen` | `1` | `0` / `1` | Show edge-clamped dots for off-screen markers. |
+| `cg_sofiaOverlayLOS` | `0` | `0` / `1` | Hide markers occluded by world geometry. |
+
+```text
+/seta cg_sofiaTreasureOverlay 1
+/seta cg_sofiaSecretOverlay 1
+/seta cg_sofiaNavOverlay 1
+/seta cg_sofiaObjectiveOverlay 1
+```
+
+---
+
+## OpenAL EFX Sound Occlusion, Reverb & Acoustics
+
+| CVar | Default | Values | Description |
+| :--- | :---: | :--- | :--- |
+| `s_sofiaOcclusion` | `1` | `0` / `1` | Real-time 5-ray OpenAL EFX low-pass sound occlusion through walls and doors. |
+| `s_sofiaOcclusionStrength` | `0.25` | `0.0` – `1.5` | Scales low-pass and gain attenuation intensity. |
+| `s_sofiaOcclusionDoors` | `1` | `0` = world BSP only, `1` = include `SOLID_BMODEL` doors | Traces dynamic `SOLID_BMODEL` doors/elevators from the client snapshot. |
+| `s_sofiaHRTF` | `1` | `0` = off, `1` = request `ALC_HRTF_SOFT` | Requests OpenAL Soft HRTF binaural spatialization on context creation (`snd_restart` to apply). |
+| `s_sofiaOcclusionDebug` | `0` | `0` / `1` | Prints active occluded source count, average occlusion, and cached bmodels. |
+| `s_sofiaReverb` | `1` | `0` / `1` | Continuous 14-ray geometry-driven OpenAL EFX reverb. |
+| `s_sofiaReverbStrength` | `1.0` | `0.0` – `1.5` | Scales wet reverb gain without altering decay time or HF damping. |
+| `s_sofiaReverbDebug` | `0` | `0` / `1` | Prints `skyRatio`, `roomSize`, `absorption`, `decayTime`, and wet `gain`. |
+| `s_sofiaAirAbsorption` | `1` | `0` / `1` | Distance-based high-frequency air absorption (`300u`–`2000u`). |
+| `s_sofiaDiffraction` | `1` | `0` / `1` | Virtual doorway/corner source bending from the 5-ray occlusion bundle. |
+| `s_sofiaMicroVar` | `1` | `0.0` – `1.5` | Anti-repetition pitch & gain micro-variation (voices/music/loops locked). |
+| `s_sofiaSourceRadius` | `1` | `0` / `1` | Volumetric `AL_SOFT_source_radius` sizing on ambient loops and blasts. |
+| `s_sofiaLimiter` | `1` | `0` / `1` | Enables `ALC_OUTPUT_LIMITER_SOFT` soft output limiting (`snd_restart` to apply). |
+| `s_sofiaBlastDuck` | `1` | `0.0` – `1.5` | Brief blast concussion ducking and HF dip on nearby explosions. |
+
+```text
+/seta s_sofiaOcclusion 1
+/seta s_sofiaOcclusionStrength 0.25
+/seta s_sofiaOcclusionDoors 1
+/seta s_sofiaHRTF 1
+/seta s_sofiaOcclusionDebug 0
+/seta s_sofiaReverb 1
+/seta s_sofiaReverbStrength 1.0
+/seta s_sofiaReverbDebug 0
+/seta s_sofiaAirAbsorption 1
+/seta s_sofiaDiffraction 1
+/seta s_sofiaMicroVar 1
+/seta s_sofiaSourceRadius 1
+/seta s_sofiaLimiter 1
+/seta s_sofiaBlastDuck 1
+```
+
+---
+
+## Ballistics, Tactical AI & Stealth
+
+| CVar | Default | Values | Description |
+| :--- | :---: | :--- | :--- |
+| `g_sofiaBallistics` | `1` | `0` / `1` | Sub-stepped physical small-arms ballistics (gravity, drag, penetration, ricochet; requires `g_realism 1`). |
+| `g_sofiaStealth` | `1` | `0` / `1` | Gradual suspicion, light/crouch visibility, BSP acoustic path hearing, LKP decay. |
+| `g_sofiaAI` | `1` | `0` / `1` | Tactical AI (suppression/pinning, 2s radio alert delay, friendly-fire hold, utility scorer). |
+| `g_sofiaAiHardcore` | `4` | `0` = standard, `1` = Hardened, `2` = Brutal, `3` = Elite, `4` = Nightmare | AI difficulty multiplier: tightens accuracy (`0.78x`–`0.45x`), speeds up reactions, resists suppression, widens stealth hearing (`1.30x`–`1.85x`). |
+| `g_sofiaAiCallouts` | `1` | `0` / `1` | Audible contextual squad voice barks on tactic transitions with per-NPC and squad-wide cooldowns. |
+| `g_sofiaDynamicScripting` | `1` | `0` / `1` | Online playbook weight adaptation (`[0.5, 2.0]`) feeding into the Utility Scorer. |
+| `g_sofiaDirector` | `-1` | `-1` = auto (Survival on, Campaign off), `0` = off, `1` = on | 1D AI Director (`BUILD_UP` / `PEAK` / `RELAX`) pacing scalar. |
+| `g_sofiaMorale` | `1` | `0` / `1` | OCC-inspired affective appraisal & squad morale (`STEADY` / `SHAKEN` / `BROKEN`). |
+| `g_sofiaRoomPlanner` | `1` | `0` / `1` | Room-level symbolic portal/doorway squad planner (`PLAN_PIN_AND_FLANK`, `PLAN_FALLBACK_REGROUP`). |
+| `g_sofiaAiTelemetry` | `0` | `0` / `1` | Opt-in JSONL combat analytics ring buffer written to `sofia_ai_telemetry.jsonl`. |
+| `g_sofiaSurvivalHunt` | `0` | `0` / `1` | Survival hide-and-seek: guards sweep LKP & map instead of omnisciently tracking you. |
+| `g_sofiaExemptBosses` | `0` | `0` / `1` | Exempts bosses & super-soldiers from human tactical AI overrides. |
+
+```text
+/seta g_sofiaBallistics 1
+/seta g_sofiaStealth 1
+/seta g_sofiaAI 1
+/seta g_sofiaAiHardcore 4
+/seta g_sofiaAiCallouts 1
+/seta g_sofiaDynamicScripting 1
+/seta g_sofiaDirector -1
+/seta g_sofiaMorale 1
+/seta g_sofiaRoomPlanner 1
+/seta g_sofiaAiTelemetry 0
+/seta g_sofiaSurvivalHunt 0
+/seta g_sofiaExemptBosses 0
+```
+
+---
+
+## Discord Rich Presence
+
+| CVar | Default | Values | Description |
+| :--- | :---: | :--- | :--- |
+| `cl_sofiaDiscordRPC` | `1` | `0` / `1` | Off-thread Discord Rich Presence (level name, Survival wave, HP%, weapon, secrets, gold). |
+| `cl_sofiaRpcState` | `"MENU"` | Read-only / internal | Current Rich Presence state string. |
+
+```text
+/seta cl_sofiaDiscordRPC 1
+```
+
+---
+
+## Engine, PK3 Cache, Hunk & Profiler
+
+| CVar | Default | Values | Description |
+| :--- | :---: | :--- | :--- |
+| `fs_pk3Cache` | `1` | `0` / `1` | Disk cache (`pk3cache.dat`) for `.pk3` central-directory metadata and FNV-1a checksums. |
+| `com_hunkMegs` | `0` | `0` = auto-size from RAM, or MB | Auto-sizes hunk up to `2048` MB based on system RAM (`CVAR_LATCH`). |
+| `sofia_profiler` | `1` | `0` / `1` | Enable default-on CPU, GPU, memory, and storage profiling (`0` during PGO training). |
+| `sofia_profiler_stall_ms` | `16.6` | ms | Frame CPU time threshold above which a stall record is captured and classified. |
+| `sofia_profiler_stall_log` | `0` | `0` / `1` | Print immediate `SOFIA_STALL` alerts to the console when a stall occurs. |
+| `sofia_profiler_log` | `1` | `0` / `1` | Auto-append `SESSION`, `STALL`, and 10s `SUMMARY` lines to `sofia_perf.log`. |
+
+**Profiler console commands:** `sofia_prof`, `sofia_stalls`, `sofia_prof_files`, `sofia_prof_dump`, `sofia_prof_reset`.
+
+```text
+/seta fs_pk3Cache 1
+/seta com_hunkMegs 0
+/seta sofia_profiler 1
+/seta sofia_profiler_stall_ms 16.6
+/seta sofia_profiler_stall_log 0
+/seta sofia_profiler_log 1
+```
+
+---
+
+## Steam Launch Options
+
+Set in **Steam → Properties → General → Launch Options**:
+```bash
+./launcher # %command%
+```

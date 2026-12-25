@@ -1969,6 +1969,13 @@ Q3OBJ = \
   \
   $(B)/client/qal.o \
   $(B)/client/snd_openal.o \
+  $(B)/client/cl_sofia_discord.o \
+  $(B)/client/com_sofia_profiler.o \
+  $(B)/client/sys_sofia_asyncio.o \
+  $(B)/client/snd_sofia_occlusion.o \
+  $(B)/client/snd_sofia_reverb.o \
+  $(B)/client/snd_sofia_acoustics.o \
+  $(B)/client/snd_sofia_worker.o \
   \
   $(B)/client/cl_curl.o \
   \
@@ -2649,6 +2656,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_trails.o \
   $(B)/$(BASEGAME)/cgame/cg_view.o \
   $(B)/$(BASEGAME)/cgame/cg_weapons.o \
+  $(B)/$(BASEGAME)/cgame/cg_sofia_overlay.o \
   $(B)/$(BASEGAME)/ui/ui_shared.o \
   \
   $(B)/$(BASEGAME)/cgame/q_math.o \
@@ -2735,6 +2743,10 @@ Q3GOBJ_ = \
   $(B)/$(BASEGAME)/game/g_trigger.o \
   $(B)/$(BASEGAME)/game/g_utils.o \
   $(B)/$(BASEGAME)/game/g_weapon.o \
+  $(B)/$(BASEGAME)/game/g_sofia_stealth.o \
+  $(B)/$(BASEGAME)/game/g_sofia_ai.o \
+  $(B)/$(BASEGAME)/game/g_sofia_ballistics.o \
+  $(B)/$(BASEGAME)/game/g_sofia_overlay.o \
   \
   $(B)/$(BASEGAME)/game/q_math.o \
   $(B)/$(BASEGAME)/game/q_shared.o
@@ -3184,3 +3196,35 @@ endif
 ifneq ($(findstring clean, $(MAKECMDGOALS)),)
 .NOTPARALLEL:
 endif
+
+$(B)/client/cl_sofia_discord.o: $(MOUNT_DIR)/sofia/client/cl_sofia_discord.c
+	$(DO_CC) -I$(MOUNT_DIR)/client
+
+$(B)/client/com_sofia_profiler.o: $(MOUNT_DIR)/sofia/qcommon/com_sofia_profiler.c
+	$(DO_CC) -I$(MOUNT_DIR)/qcommon
+
+$(B)/client/sys_sofia_asyncio.o: $(MOUNT_DIR)/sofia/qcommon/sys_sofia_asyncio.c
+	$(DO_CC) -I$(MOUNT_DIR)/qcommon
+
+$(B)/client/snd_sofia_%.o: $(MOUNT_DIR)/sofia/client/snd_sofia_%.c
+	$(DO_CC) -I$(MOUNT_DIR)/client
+
+$(B)/$(BASEGAME)/game/g_sofia_%.o: SHLIBCFLAGS += -I$(MOUNT_DIR)/game
+
+$(B)/$(BASEGAME)/game/g_sofia_%.o: $(MOUNT_DIR)/sofia/game/g_sofia_%.c
+	$(DO_GAME_CC)
+
+$(B)/$(BASEGAME)/cgame/cg_sofia_%.o: SHLIBCFLAGS += -I$(MOUNT_DIR)/cgame
+
+$(B)/$(BASEGAME)/cgame/cg_sofia_%.o: $(MOUNT_DIR)/sofia/cgame/cg_sofia_%.c
+	$(DO_CGAME_CC)
+
+$(B)/renderer/tr_font.o: $(MOUNT_DIR)/renderercommon/tr_font.c
+	$(DO_REF_CC) -I$(MOUNT_DIR)/renderer
+
+$(B)/renderer/tr_image_%.o: $(MOUNT_DIR)/renderercommon/tr_image_%.c
+	$(DO_REF_CC) -I$(MOUNT_DIR)/renderer
+
+$(B)/renderer/tr_noise.o: $(MOUNT_DIR)/renderercommon/tr_noise.c
+	$(DO_REF_CC) -I$(MOUNT_DIR)/renderer
+

@@ -46,6 +46,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "../botlib/botai.h"          //bot ai interface
 
 #include "ai_cast.h"
+#include "../sofia/game/g_sofia_stealth.h"
 
 /*
 Support routines for the Decision Making layer.
@@ -2300,6 +2301,7 @@ AICast_AudibleEvent
 ================
 */
 void AICast_AudibleEvent( int srcnum, vec3_t pos, float range ) {
+	range = G_SofiaStealth_ScaleAudibleRange( srcnum, pos, range );
 	int i;
 	cast_state_t *cs, *scs = 0;
 	gentity_t *ent, *sent;

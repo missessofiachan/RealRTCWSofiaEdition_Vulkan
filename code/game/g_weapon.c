@@ -35,6 +35,9 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "g_local.h"
+#include "../sofia/game/g_sofia_ai.h"
+#include "../sofia/game/g_sofia_stealth.h"
+#include "../sofia/game/g_sofia_ballistics.h"
 
 #include "g_survival.h"
 
@@ -101,12 +104,14 @@ void Weapon_Knife( gentity_t *ent ) {
 	tent->s.weapon = ent->s.weapon;
 
 	if ( tr.entityNum == ENTITYNUM_WORLD ) { // don't worry about doing any damage
+		G_SofiaStealth_OnDistractionLure( tr.endpos, tr.surfaceFlags, 288.0f );
 		return;
 	}
 
 	traceEnt = &g_entities[ tr.entityNum ];
 
 	if ( !( traceEnt->takedamage ) ) {
+		G_SofiaStealth_OnDistractionLure( tr.endpos, tr.surfaceFlags, 288.0f );
 		return;
 	}
 
@@ -786,9 +791,26 @@ Bullet_Fire
 ==============
 */
 void Bullet_Fire( gentity_t *ent, float spread, int damage ) {
+	if ( ent && ent->s.number > 0 && ( G_SofiaAI_IsPinned( ent->s.number ) || G_SofiaAI_IsReacting( ent->s.number ) ) ) {
+		return;
+	}
+	spread *= G_SofiaAI_GetSpreadMult( ent ? ent->s.number : -1 );
 	vec3_t end;
 
 	Bullet_Endpos( ent, spread, &end );
+	if ( ent && ent->s.number > 0 ) {
+		G_SofiaAI_ApplyAimTracking( ent, muzzleTrace, end );
+	}
+	if ( G_SofiaAI_HasFriendlyInLineOfFire( ent, muzzleTrace, end ) ) {
+		return;
+	}
+	G_SofiaAI_OnBulletTrace( ent ? ent->s.number : -1, muzzleTrace, end );
+	if ( ent ) {
+		G_SofiaStealth_OnGunfire( ent, ent->s.weapon );
+	}
+	if ( G_SofiaBallistics_Fire( ent, muzzleTrace, end, spread, damage ) ) {
+		return;
+	}
 	Bullet_Fire_Extended( ent, ent, muzzleTrace, end, spread, damage, 0 );
 }
 
@@ -1023,6 +1045,10 @@ qboolean Bullet_Fire_Extended( gentity_t *source, gentity_t *attacker, vec3_t st
             tent = G_TempEntity( reflect, EV_BULLET_HIT_WALL );
         } else {
             tent = G_TempEntity( tr.endpos, EV_BULLET_HIT_WALL );
+            if ( attacker && attacker->s.number < MAX_CLIENTS &&
+                 ( attacker->s.weapon == WP_SILENCER || attacker->s.weapon == WP_STEN ) ) {
+                G_SofiaStealth_OnDistractionLure( tr.endpos, tr.surfaceFlags, 256.0f );
+            }
         }
 
         dot = DotProduct( forward, tr.plane.normal );

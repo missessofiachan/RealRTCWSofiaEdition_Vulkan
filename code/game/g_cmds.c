@@ -27,6 +27,7 @@ If you have questions concerning this license or the applicable additional terms
 */
 
 #include "g_local.h"
+#include "../sofia/game/g_sofia_stealth.h"
 #include "g_survival.h"
 
 #include "../steam/steam.h"
@@ -2261,6 +2262,10 @@ void ClientCommand( int clientNum ) {
 		Cmd_EntityCount_f( ent );
 	} else if ( Q_stricmp( cmd, "setspawnpt" ) == 0 )  {
 		Cmd_SetSpawnPoint_f( ent );
+	} else if ( Q_stricmp( cmd, "sofia_light" ) == 0 ) {
+		char arg[16];
+		trap_Argv( 1, arg, sizeof( arg ) );
+		G_SofiaStealth_SetPlayerLight( (float)atoi( arg ) / 100.0f );
 	} else {
 		trap_SendServerCommand( clientNum, va( "print \"unknown cmd %s\n\"", cmd ) );
 	}

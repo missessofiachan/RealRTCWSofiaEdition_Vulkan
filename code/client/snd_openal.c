@@ -28,6 +28,9 @@
 #ifdef USE_OPENAL
 
 #include "qal.h"
+#include "../sofia/client/snd_sofia_occlusion.h"
+#include "../sofia/client/snd_sofia_reverb.h"
+#include "../sofia/client/snd_sofia_acoustics.h"
 
 // Console variables specific to OpenAL
 cvar_t *s_alPrecache;
@@ -1007,6 +1010,12 @@ typedef struct src_s
 
   int       updated;
 
+  vec3_t    curOrigin;
+  float     occGainScale;
+  sofiaSoundRole_t soundRole;
+  float     basePitchMult;
+  float     acousticGainMult;
+
 } src_t;
 
 #ifdef __APPLE__
@@ -1020,6 +1029,8 @@ static int srcActiveCnt = 0;
 static qboolean alSourcesInitialised = qfalse;
 static int lastListenerNumber = -1;
 static vec3_t lastListenerOrigin = { 0.0f, 0.0f, 0.0f };
+static int lastListenerInWater = 0;
+static int lastOccUpdateMs = 0;
 
 typedef struct sentity_s
 {
@@ -1071,6 +1082,23 @@ static void _S_AL_SanitiseVector( vec3_t v, int line )
   }
 }
 
+static void S_AL_SanitiseVelocity( vec3_t v )
+{
+  float speedSq;
+
+  if( !isfinite( v[ 0 ] ) || !isfinite( v[ 1 ] ) || !isfinite( v[ 2 ] ) )
+  {
+    VectorClear( v );
+    return;
+  }
+
+  speedSq = VectorLengthSquared( v );
+  if( speedSq > 2000.0f * 2000.0f )
+  {
+    VectorScale( v, 2000.0f / sqrtf( speedSq ), v );
+  }
+}
+
 /*
    =================
    S_AL_Gain
@@ -1111,7 +1139,7 @@ static void S_AL_ScaleGain(src_t *chksrc, vec3_t origin, float maxDistance)
     else
       scaleFactor = 1.0f - distance / s_alGraceDistance->value;
 
-    scaleFactor *= chksrc->curGain;
+    scaleFactor *= chksrc->curGain * chksrc->occGainScale * chksrc->acousticGainMult;
 
     if(chksrc->scaleGain != scaleFactor)
     {
@@ -1119,10 +1147,14 @@ static void S_AL_ScaleGain(src_t *chksrc, vec3_t origin, float maxDistance)
       S_AL_Gain(chksrc->alSource, chksrc->scaleGain);
     }
   }
-  else if(chksrc->scaleGain != chksrc->curGain)
+  else
   {
-    chksrc->scaleGain = chksrc->curGain;
-    S_AL_Gain(chksrc->alSource, chksrc->scaleGain);
+    float targetGain = chksrc->curGain * chksrc->occGainScale * chksrc->acousticGainMult;
+    if(chksrc->scaleGain != targetGain)
+    {
+      chksrc->scaleGain = targetGain;
+      S_AL_Gain(chksrc->alSource, chksrc->scaleGain);
+    }
   }
 }
 
@@ -1225,6 +1257,9 @@ void S_AL_SrcShutdown( void )
       entityList[curSource->entity].srcAllocated = qfalse;
 
     qalSourceStop(srcList[i].alSource);
+    S_SofiaAcoustics_OnSourceStop(i, srcList[i].alSource);
+    S_SofiaOcc_DetachSource(i, srcList[i].alSource);
+    S_SofiaRev_DetachSource(i, srcList[i].alSource);
     qalDeleteSources(1, &srcList[i].alSource);
   }
 
@@ -1290,6 +1325,13 @@ static void S_AL_SrcSetup(srcHandle_t src, sfxHandle_t sfx, alSrcPriority_t prio
   curSource->scaleGain = curSource->curGain;
   curSource->local = local;
   curSource->flags = flags;
+  curSource->occGainScale = 1.0f;
+  curSource->soundRole = SOFIA_SND_ROLE_LOCKED;
+  curSource->basePitchMult = 1.0f;
+  curSource->acousticGainMult = 1.0f;
+  VectorClear(curSource->curOrigin);
+  S_SofiaOcc_DetachSource(src, curSource->alSource);
+  S_SofiaRev_DetachSource(src, curSource->alSource);
 
   // Set up OpenAL source
   if(sfx >= 0)
@@ -1485,6 +1527,9 @@ static void S_AL_SrcKill(srcHandle_t src)
   }
 
   // Detach any buffers
+  S_SofiaAcoustics_OnSourceStop(src, curSource->alSource);
+  S_SofiaOcc_DetachSource(src, curSource->alSource);
+  S_SofiaRev_DetachSource(src, curSource->alSource);
   qalSourcei(curSource->alSource, AL_BUFFER, 0);
 
   curSource->sfx = 0;
@@ -1534,40 +1579,48 @@ srcHandle_t S_AL_SrcAlloc( sfxHandle_t sfx, alSrcPriority_t priority, int entnum
     {
       if (empty == -1)
         empty = i;
-      break;
+      continue;
     }
 
-    if(curSource->isPlaying)
+    if(empty == -1 && curSource->isPlaying && weakest_isplaying && curSource->priority < priority)
     {
-      if(weakest_isplaying && curSource->priority < priority &&
-          (curSource->priority < weakest_pri ||
-           (!curSource->isLooping && (curSource->scaleGain < weakest_gain || curSource->lastUsedTime < weakest_time))))
+      float gain = curSource->scaleGain;
+      if (!curSource->local)
       {
-        // If it has lower priority, is fainter or older, flag it as weak
-        // the last two values are only compared if it's not a looping sound, because we want to prevent two
-        // loops (loops are added EVERY frame) fighting for a slot
+        const float *origin = curSource->isLooping ? curSource->loopSpeakerPos : curSource->curOrigin;
+        gain = SofiaAudio_SourceAudibility(gain, Distance(origin, lastListenerOrigin),
+                                          s_alMinDistance->value, s_alRolloff->value);
+      }
+
+      if(curSource->priority < weakest_pri ||
+           (curSource->priority == weakest_pri &&
+            (gain < weakest_gain || (gain == weakest_gain && curSource->lastUsedTime < weakest_time))))
+      {
         weakest_pri = curSource->priority;
         weakest_time = curSource->lastUsedTime;
-        weakest_gain = curSource->scaleGain;
+        weakest_gain = gain;
         weakest = i;
       }
     }
-    else
+    else if (empty == -1 && !curSource->isPlaying)
     {
-      weakest_isplaying = qfalse;
+      int numloops = (curSource->sfx >= 0 && curSource->sfx < numSfx) ?
+                     knownSfx[curSource->sfx].loopCnt : 0;
 
-      if(weakest < 0 ||
-          knownSfx[curSource->sfx].loopCnt > weakest_numloops ||
-          curSource->priority < weakest_pri ||
-          curSource->lastUsedTime < weakest_time)
+      if(weakest_isplaying || weakest < 0 ||
+          numloops > weakest_numloops ||
+          (numloops == weakest_numloops &&
+           (curSource->priority < weakest_pri ||
+            (curSource->priority == weakest_pri && curSource->lastUsedTime < weakest_time))))
       {
         // Sources currently not playing of course have lowest priority
         // also try to always keep at least one loop master for every loop sound
         weakest_pri = curSource->priority;
         weakest_time = curSource->lastUsedTime;
-        weakest_numloops = knownSfx[curSource->sfx].loopCnt;
+        weakest_numloops = numloops;
         weakest = i;
       }
+      weakest_isplaying = qfalse;
     }
 
     // shut off other sounds on this channel if necessary
@@ -1845,14 +1898,50 @@ static void S_AL_MainStartSound( vec3_t origin, int entnum, int entchannel, sfxH
       S_AL_ScaleGain( curSource, lastListenerOrigin, s_alMaxDistance->value );
     } else {
       curSource->isTracking = qtrue;
+      VectorCopy( sorigin, curSource->curOrigin );
       qalSourcei( curSource->alSource, AL_SOURCE_RELATIVE, AL_FALSE );
       qalSourcefv( curSource->alSource, AL_POSITION, sorigin );
       S_AL_ScaleGain( curSource, sorigin, s_alMaxDistance->value );
     }
   } else {
+    VectorCopy( sorigin, curSource->curOrigin );
     qalSourcei( curSource->alSource, AL_SOURCE_RELATIVE, AL_FALSE );
     qalSourcefv( curSource->alSource, AL_POSITION, sorigin );
     S_AL_ScaleGain( curSource, sorigin, s_alMaxDistance->value );
+  }
+
+  // Immediate frame-1 occlusion trace so sounds behind walls don't play bright for 1 frame
+  {
+    qboolean isExempt = ( !origin && S_AL_HearingThroughEntity( entnum ) && entchannel == CHAN_WEAPON ) ? qtrue : qfalse;
+    float roleWeight = 1.0f;
+    float pitchMult = 1.0f;
+    float gainMult = 1.0f;
+    curSource->soundRole = S_SofiaAcoustics_ClassifySound(
+        ( sfx >= 0 && sfx < numSfx ) ? knownSfx[sfx].filename : NULL,
+        isExempt, qfalse );
+    S_SofiaAcoustics_OnSourceStart( src, curSource->alSource, curSource->soundRole,
+        isExempt, qfalse, curSource->curOrigin, lastListenerOrigin,
+        1.0f, &pitchMult, &gainMult );
+    curSource->basePitchMult = pitchMult;
+    if ( pitchMult != 1.0f ) {
+      qalSourcef( curSource->alSource, AL_PITCH, S_AL_DilationPitch( entchannel ) * pitchMult );
+    }
+    if ( gainMult != 1.0f ) {
+      curSource->curGain *= gainMult;
+      S_AL_ScaleGain( curSource, curSource->curOrigin, s_alMaxDistance->value );
+    }
+    curSource->occGainScale = S_SofiaOcc_OnSourceStart( src, curSource->alSource,
+        lastListenerOrigin, curSource->curOrigin, entnum, lastListenerNumber,
+        isExempt, lastListenerInWater, Sys_Milliseconds() );
+    if ( curSource->occGainScale != 1.0f ) {
+      S_AL_ScaleGain( curSource, curSource->curOrigin, s_alMaxDistance->value );
+    }
+    if ( curSource->local || curSource->isStream || entchannel == CHAN_LOCAL || entchannel == CHAN_LOCAL_SOUND || entchannel == CHAN_ANNOUNCER ) {
+      roleWeight = 0.0f;
+    } else if ( entnum >= 0 && entnum == lastListenerNumber ) {
+      roleWeight = ( entchannel == CHAN_WEAPON ) ? 0.75f : 0.25f;
+    }
+    S_SofiaRev_UpdateSource( src, curSource->alSource, roleWeight, S_SofiaOcc_GetCurrentOcclusion( src ) );
   }
 
   // Start it playing
@@ -2027,7 +2116,7 @@ static void S_AL_SrcLoop( alSrcPriority_t priority, sfxHandle_t sfx,
     if(velocity)
     {
       VectorCopy(velocity, svelocity);
-      S_AL_SanitiseVector(svelocity);
+      S_AL_SanitiseVelocity(svelocity);
     }
     else
       VectorClear(svelocity);
@@ -2091,8 +2180,33 @@ void S_AL_SrcUpdate( void )
   float ahead;
   int now;
   int last;
+  float occDt;
 
   now = Sys_Milliseconds();
+  occDt = ( lastOccUpdateMs > 0 && now > lastOccUpdateMs ) ? ( (float)( now - lastOccUpdateMs ) * 0.001f ) : 0.0f;
+  lastOccUpdateMs = now;
+
+  S_SofiaOcc_BeginFrame( now );
+  S_SofiaAcoustics_Frame( occDt );
+  S_SofiaRev_UpdateEnvironment( lastListenerOrigin, lastListenerInWater, now, occDt );
+  if ( S_SofiaRev_CheckDisabledTransition() ) {
+    for ( i = 0; i < srcCount; i++ ) {
+      S_SofiaRev_DetachSource( i, srcList[i].alSource );
+    }
+    S_SofiaRev_ZeroSlotGain();
+  }
+  if ( S_SofiaOcc_CheckDisabledTransition() ) {
+    for ( i = 0; i < srcCount; i++ ) {
+      S_SofiaOcc_DetachSource( i, srcList[i].alSource );
+      if ( srcList[i].occGainScale != 1.0f ) {
+        srcList[i].occGainScale = 1.0f;
+        if ( srcList[i].isActive ) {
+          srcList[i].scaleGain = srcList[i].curGain;
+          S_AL_Gain( srcList[i].alSource, srcList[i].scaleGain );
+        }
+      }
+    }
+  }
 
   for(i = 0; i < srcCount; i++)
   {
@@ -2111,7 +2225,7 @@ void S_AL_SrcUpdate( void )
 
     // Keep already-playing sources in sync with world time dilation; S_AL_SrcSetup
     // only applies AL_PITCH once, at (re)start, which wouldn't track the ramp.
-    qalSourcef(curSource->alSource, AL_PITCH, S_AL_DilationPitch(curSource->channel));
+    qalSourcef(curSource->alSource, AL_PITCH, S_AL_DilationPitch(curSource->channel) * curSource->basePitchMult);
 
     // Update source parameters
     if((s_alGain->modified) || (s_volume->modified))
@@ -2180,6 +2294,21 @@ void S_AL_SrcUpdate( void )
 
         if(!curSource->isPlaying)
         {
+          int loopEntNum = ( entityNum >= 0 && entityNum < MAX_GENTITIES ) ? entityNum : -1;
+          float pitchMult = 1.0f, gainMult = 1.0f;
+          curSource->soundRole = S_SofiaAcoustics_ClassifySound(
+              ( curSource->sfx >= 0 && curSource->sfx < numSfx ) ? knownSfx[curSource->sfx].filename : NULL,
+              curSource->local, qtrue );
+          S_SofiaAcoustics_OnSourceStart( i, curSource->alSource, curSource->soundRole,
+              curSource->local, qtrue, curSource->loopSpeakerPos, lastListenerOrigin,
+              1.0f, &pitchMult, &gainMult );
+          curSource->occGainScale = S_SofiaOcc_OnSourceStart( i, curSource->alSource,
+              lastListenerOrigin, curSource->loopSpeakerPos, loopEntNum, lastListenerNumber,
+              curSource->local, lastListenerInWater, now );
+          if ( curSource->occGainScale != 1.0f ) {
+            S_AL_ScaleGain( curSource, curSource->loopSpeakerPos, sent->loopRange );
+          }
+
           qalSourcei(curSource->alSource, AL_LOOPING, AL_TRUE);
           curSource->isPlaying = qtrue;
           qalSourcePlay(curSource->alSource);
@@ -2255,6 +2384,18 @@ void S_AL_SrcUpdate( void )
           qalSourcef(curSource->alSource, AL_ROLLOFF_FACTOR, s_alRolloff->value);
         }
 
+        {
+          int loopEntNum = ( entityNum >= 0 && entityNum < MAX_GENTITIES ) ? entityNum : -1;
+          float roleWeight = curSource->local ? 0.0f : ( ( loopEntNum >= 0 && loopEntNum == lastListenerNumber ) ? 0.25f : 1.0f );
+          curSource->occGainScale = S_SofiaOcc_UpdateSource( i, curSource->alSource,
+              lastListenerOrigin, curSource->loopSpeakerPos, loopEntNum, lastListenerNumber,
+              curSource->local, lastListenerInWater, now, occDt );
+          if ( curSource->occGainScale != 1.0f ) {
+            S_AL_ScaleGain( curSource, curSource->loopSpeakerPos, sent->loopRange );
+          }
+          S_SofiaRev_UpdateSource( i, curSource->alSource, roleWeight, S_SofiaOcc_GetCurrentOcclusion( i ) );
+        }
+
       }
       else if(curSource->priority == SRCPRI_AMBIENT)
       {
@@ -2293,9 +2434,41 @@ void S_AL_SrcUpdate( void )
       // scripted scenes) which would dereference a wild pointer.
       if(entityNum >= 0 && entityNum < MAX_GENTITIES)
       {
+        VectorCopy(entityList[entityNum].origin, curSource->curOrigin);
         qalSourcefv(curSource->alSource, AL_POSITION, entityList[entityNum].origin);
         S_AL_ScaleGain(curSource, entityList[entityNum].origin, s_alMaxDistance->value);
       }
+    }
+
+    {
+      qboolean isExempt = ( curSource->local || curSource->isStream || state != 0 ) ? qtrue : qfalse;
+      float roleWeight = 1.0f;
+      sofiaOcclusionProbe_t probe;
+      vec3_t virtualPos;
+      float finalGainHF = 1.0f, concGain = 1.0f;
+      curSource->occGainScale = S_SofiaOcc_UpdateSource( i, curSource->alSource,
+          lastListenerOrigin, curSource->curOrigin, entityNum, lastListenerNumber,
+          isExempt, lastListenerInWater, now, occDt );
+      if ( !isExempt && S_SofiaOcc_GetProbe( i, &probe ) ) {
+        S_SofiaAcoustics_UpdateSourcePosition( i, curSource->curOrigin, &probe, occDt, virtualPos );
+        qalSourcefv( curSource->alSource, AL_POSITION, virtualPos );
+      }
+      S_SofiaAcoustics_ModulateDirect( curSource->soundRole, isExempt,
+          Distance( curSource->curOrigin, lastListenerOrigin ),
+          S_SofiaOcc_GetCurrentGainHF( i ), &finalGainHF, &concGain );
+      if ( !isExempt ) {
+        S_SofiaOcc_SetDirectGainHF( i, curSource->alSource, finalGainHF );
+      }
+      curSource->acousticGainMult = concGain;
+      if ( curSource->occGainScale != 1.0f || curSource->acousticGainMult != 1.0f ) {
+        S_AL_ScaleGain( curSource, curSource->curOrigin, s_alMaxDistance->value );
+      }
+      if ( isExempt || entityChannel == CHAN_LOCAL || entityChannel == CHAN_LOCAL_SOUND || entityChannel == CHAN_ANNOUNCER ) {
+        roleWeight = 0.0f;
+      } else if ( entityNum >= 0 && entityNum == lastListenerNumber ) {
+        roleWeight = ( entityChannel == CHAN_WEAPON ) ? 0.75f : 0.25f;
+      }
+      S_SofiaRev_UpdateSource( i, curSource->alSource, roleWeight, S_SofiaOcc_GetCurrentOcclusion( i ) );
     }
 
     if ( ( entityNum >= 0 && entityNum < MAX_CLIENTS) && (entityChannel == CHAN_VOICE ))
@@ -2321,6 +2494,8 @@ void S_AL_SrcUpdate( void )
       s_entityTalkAmplitude[entityNum] =  s_alTalkAnims->integer;
     }
   }
+
+  S_SofiaOcc_EndFrame( now );
 }
 
 /*
@@ -2999,7 +3174,12 @@ static cvar_t *s_alCapture;
 void S_AL_ClearSoundBuffer( void )
 {
   S_AL_SrcShutdown( );
+  S_SofiaAcoustics_ResetSession( );
+  S_SofiaRev_Shutdown( );
+  S_SofiaOcc_Shutdown( );
   S_AL_SrcInit( );
+  S_SofiaOcc_Init( alDevice, srcCount );
+  S_SofiaRev_Init( alDevice, srcCount );
 }
 
 /*
@@ -3040,6 +3220,7 @@ void S_AL_Respatialize( int entityNum, const vec3_t origin, vec3_t axis[3], int 
   orientation[3] = axis[2][0]; orientation[4] = axis[2][1]; orientation[5] = axis[2][2];
 
   lastListenerNumber = entityNum;
+  lastListenerInWater = inwater;
   VectorCopy( sorigin, lastListenerOrigin );
 
   // Set OpenAL listener paramaters
@@ -3057,6 +3238,21 @@ void S_AL_Respatialize( int entityNum, const vec3_t origin, vec3_t axis[3], int 
 void S_AL_Update( void )
 {
   int i;
+  static int lastDisconnectCheckMs = 0;
+  int nowMs = Sys_Milliseconds();
+
+  if( alDevice && ( nowMs - lastDisconnectCheckMs >= 500 ) )
+  {
+    ALCint connected = ALC_TRUE;
+    lastDisconnectCheckMs = nowMs;
+    qalcGetIntegerv( alDevice, 0x313, 1, &connected );
+    if( connected == ALC_FALSE )
+    {
+      Com_Printf( S_COLOR_YELLOW "OpenAL device disconnected, restarting sound...\n" );
+      Cbuf_AddText( "snd_restart\n" );
+      return;
+    }
+  }
 
   if(s_muted->modified)
   {
@@ -3233,6 +3429,9 @@ void S_AL_Shutdown( void )
     S_AL_StreamDie(i);
   S_AL_StopBackgroundTrack( );
   S_AL_SrcShutdown( );
+  S_SofiaAcoustics_Shutdown( );
+  S_SofiaRev_Shutdown( );
+  S_SofiaOcc_Shutdown( );
   S_AL_BufferShutdown( );
 
   qalcDestroyContext(alContext);
@@ -3298,6 +3497,8 @@ qboolean S_AL_Init( soundInterface_t *si )
 
   s_alInputDevice = Cvar_Get( "s_alInputDevice", "", CVAR_ARCHIVE | CVAR_LATCH );
   s_alDevice = Cvar_Get("s_alDevice", "", CVAR_ARCHIVE | CVAR_LATCH);
+  S_SofiaOcc_RegisterCvars();
+  S_SofiaRev_RegisterCvars();
 
   // Load QAL
   if( !QAL_Init( s_alDriver->string ) )
@@ -3375,8 +3576,14 @@ qboolean S_AL_Init( soundInterface_t *si )
           }
         }
 
-        s_alAvailableDevices = Cvar_Get("s_alAvailableDevices", devicenames, CVAR_ROM | CVAR_NORESTART);
+        s_alAvailableDevices = Cvar_Get("s_alAvailableDevices", "", CVAR_ROM | CVAR_NORESTART);
+        Cvar_Set("s_alAvailableDevices", devicenames);
       }
+
+      if ( !s_alAvailableDevices )
+        s_alAvailableDevices = Cvar_Get("s_alAvailableDevices", "", CVAR_ROM | CVAR_NORESTART);
+      if ( !(enumeration_ext || enumeration_all_ext) )
+        Cvar_Set("s_alAvailableDevices", "");
 
       alDevice = qalcOpenDevice(device);
       if( !alDevice && device )
@@ -3392,8 +3599,26 @@ qboolean S_AL_Init( soundInterface_t *si )
         return qfalse;
       }
 
-      // Create OpenAL context
-      alContext = qalcCreateContext( alDevice, NULL );
+      // Create OpenAL context (with optional OpenAL Soft HRTF, EFX aux sends & output limiter)
+      {
+        ALCint ctxAttrs[10];
+        int attrCount = 0;
+        if ( S_SofiaOcc_BuildContextAttrs( alDevice, ctxAttrs, 8 ) ) {
+          while ( attrCount < 8 && ctxAttrs[attrCount] != 0 ) {
+            attrCount += 2;
+          }
+        }
+        attrCount = S_SofiaAcoustics_AppendContextAttribs( alDevice, ctxAttrs, attrCount, 10 );
+        if ( attrCount > 0 ) {
+          ctxAttrs[attrCount] = 0;
+          alContext = qalcCreateContext( alDevice, ctxAttrs );
+        } else {
+          alContext = NULL;
+        }
+        if ( !alContext ) {
+          alContext = qalcCreateContext( alDevice, NULL );
+        }
+      }
       if( !alContext )
       {
         QAL_Shutdown( );
@@ -3402,12 +3627,16 @@ qboolean S_AL_Init( soundInterface_t *si )
         return qfalse;
       }
       qalcMakeContextCurrent( alContext );
+      S_SofiaOcc_LogHRTFStatus( alDevice );
 
       offset_ext = qalIsExtensionPresent("AL_EXT_OFFSET");
 
       // Initialize sources, buffers, music
       S_AL_BufferInit( );
       S_AL_SrcInit( );
+      S_SofiaOcc_Init( alDevice, srcCount );
+      S_SofiaRev_Init( alDevice, srcCount );
+      S_SofiaAcoustics_Init( alDevice );
 
       // Print this for informational purposes
       Com_Printf( "Allocated %d sources.\n", srcCount);

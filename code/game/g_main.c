@@ -32,6 +32,10 @@ If you have questions concerning this license or the applicable additional terms
 #include "g_local.h"
 #include "g_survival.h"
 #include "../steam/steam.h"
+#include "../sofia/game/g_sofia_ai.h"
+#include "../sofia/game/g_sofia_stealth.h"
+#include "../sofia/game/g_sofia_ballistics.h"
+#include "../sofia/game/g_sofia_overlay.h"
 
 level_locals_t level;
 
@@ -1467,6 +1471,10 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	level.animScriptData.soundIndex = G_SoundIndex;
 	level.animScriptData.playSound = G_AnimScriptSound;
 
+	G_SofiaAI_Init();
+	G_SofiaBallistics_Init();
+	G_SofiaOverlayInit();
+
 	G_InitWorldSession();
 
 	// initialize all entities for this game
@@ -1594,6 +1602,7 @@ void G_ShutdownGame( int restart ) {
 
 	// RF, update the playtime
 	AICast_AgePlayTime( 0 );
+	G_SofiaAI_Shutdown();
 	
 
 	// Ridah, shutdown the Botlib, so weapons and things get reset upon doing a "map xxx" command
@@ -2741,6 +2750,10 @@ void G_RunFrame( int levelTime ) {
 	for ( i = 0; i < level.num_entities; i++ ) {
 		g_entities[i].runthisframe = qfalse;
 	}
+
+	G_SofiaStealth_Tick();
+	G_SofiaAI_Tick();
+	G_SofiaBallistics_Tick();
 
 	//
 	// go through all allocated objects

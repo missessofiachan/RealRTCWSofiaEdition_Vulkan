@@ -27,6 +27,7 @@ If you have questions concerning this license or the applicable additional terms
 */
 
 // cl_main.c  -- client main loop
+#include "../sofia/client/cl_sofia_discord.h"
 
 #include "client.h"
 #include <limits.h>
@@ -1334,6 +1335,8 @@ void CL_MapLoading( void ) {
 	if ( !com_cl_running->integer ) {
 		return;
 	}
+
+	CL_SofiaDiscordTick();
 
 	Con_Close();
 	Key_SetCatcher( 0 );
@@ -2958,6 +2961,8 @@ void CL_Frame( int msec ) {
 		return;
 	}
 
+	CL_SofiaDiscordTick();
+
 #ifdef USE_CURL
 	if(clc.downloadCURLM) {
 		CL_cURL_PerformDownload();
@@ -3250,6 +3255,8 @@ void CL_MapRestart_f( void ) {
 	if ( !com_cl_running->integer ) {
 		return;
 	}
+
+	CL_SofiaDiscordTick();
 	Com_Printf( "This command is no longer functional.\nUse \"loadgame current\" to load the current map." );
 }
 
@@ -3348,6 +3355,8 @@ void CL_StartHunkUsers( qboolean rendererOnly ) {
 	if ( !com_cl_running->integer ) {
 		return;
 	}
+
+	CL_SofiaDiscordTick();
 
 	if ( !cls.rendererStarted ) {
 		cls.rendererStarted = qtrue;
@@ -3676,6 +3685,7 @@ void CL_Init( void ) {
 	Com_Printf( "----- Client Initialization -----\n" );
 
 	Con_Init();
+	CL_SofiaDiscordInit();
 
 	if(!com_fullyInitialized)
 	{
@@ -3968,6 +3978,7 @@ void CL_Shutdown( char *finalmsg, qboolean disconnect, qboolean quit ) {
 		Com_Printf( "WARNING: Recursive shutdown\n" );
 		return;
 	}
+	CL_SofiaDiscordShutdown();
 	recursive = qtrue;
 
 	noGameRestart = quit;

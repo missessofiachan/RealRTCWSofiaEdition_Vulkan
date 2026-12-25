@@ -913,37 +913,34 @@ Appends lines containing "set variable value" for all variables
 with the archive flag set to qtrue.
 ============
 */
+#include "../sofia/qcommon/cvar_sofia_manifest.h"
+
 void Cvar_WriteVariables( fileHandle_t f )
 {
 	cvar_t  *var;
-	char buffer[1024];
+	char    buffer[1024];
 
 	for (var = cvar_vars; var; var = var->next)
 	{
 		if(!var->name || Q_stricmp( var->name, "cl_cdkey" ) == 0)
 			continue;
 
+		if ( Cvar_IsSofiaCvar( var->name ) )
+			continue;
+
 		if ( var->flags & CVAR_ARCHIVE ) {
-			// write the latched value, even if it hasn't taken effect yet
-			if ( var->latchedString ) {
-				if( strlen( var->name ) + strlen( var->latchedString ) + 10 > sizeof( buffer ) ) {
-					Com_Printf( S_COLOR_YELLOW "WARNING: value of variable "
-							"\"%s\" too long to write to file\n", var->name );
-					continue;
-				}
-				Com_sprintf( buffer, sizeof( buffer ), "seta %s \"%s\"\n", var->name, var->latchedString );
-			} else {
-				if( strlen( var->name ) + strlen( var->string ) + 10 > sizeof( buffer ) ) {
-					Com_Printf( S_COLOR_YELLOW "WARNING: value of variable "
-							"\"%s\" too long to write to file\n", var->name );
-					continue;
-				}
-				Com_sprintf( buffer, sizeof( buffer ), "seta %s \"%s\"\n", var->name, var->string );
+			const char *val = var->latchedString ? var->latchedString : var->string;
+			if( strlen( var->name ) + strlen( val ) + 10 > sizeof( buffer ) ) {
+				Com_Printf( S_COLOR_YELLOW "WARNING: value of variable "
+						"\"%s\" too long to write to file\n", var->name );
+				continue;
 			}
+			Com_sprintf( buffer, sizeof( buffer ), "seta %s \"%s\"\n", var->name, val );
 			FS_Write( buffer, strlen( buffer ), f );
 		}
 	}
 }
+
 
 /*
 ============

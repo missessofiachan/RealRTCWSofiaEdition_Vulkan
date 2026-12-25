@@ -34,6 +34,7 @@ If you have questions concerning this license or the applicable additional terms
 */
 
 #include "g_local.h"
+#include "../sofia/game/g_sofia_ai.h"
 #include "g_survival.h"
 
 #include <pthread.h>
@@ -966,6 +967,7 @@ void G_DamageExt( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	if ( !targ->takedamage ) {
 		return;
 	}
+	G_SofiaAI_OnDamaged( targ, attacker );
 
 	// gas masks/armor make these troop types immune to poison gas damage
 	if ( mod == MOD_POISONGAS && ( targ->aiCharacter == AICHAR_SUPERSOLDIER || targ->aiCharacter == AICHAR_SUPERSOLDIER_LAB || targ->aiCharacter == AICHAR_VENOM || targ->aiCharacter == AICHAR_PROTOSOLDIER ) ) {
@@ -1179,6 +1181,13 @@ void G_DamageExt( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 			if ( !g_friendlyFire.integer ) {
 				return;
 			}
+		}
+
+		// Prevent same-team AI from damaging each other with stray fire/splash
+		if ( targ != attacker && targ && attacker &&
+			 targ->aiCharacter && attacker->aiCharacter &&
+			 targ->aiTeam == attacker->aiTeam ) {
+			return;
 		}
 
 		// check for godmode

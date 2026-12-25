@@ -33,6 +33,7 @@ If you have questions concerning this license or the applicable additional terms
 // be a valid snapshot this frame
 
 #include "cg_local.h"
+#include "../sofia/cgame/cg_sofia_overlay.h"
 #include "../ui/ui_shared.h"
 
 
@@ -794,6 +795,11 @@ static void CG_ServerCommand( void ) {
 
 	if ( !cmd[0] ) {
 		// server claimed the command
+		return;
+	}
+
+	if ( !strcmp( cmd, "sofia_markers" ) ) {
+		CG_ParseSofiaMarkers();
 		return;
 	}
 

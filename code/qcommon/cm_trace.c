@@ -668,6 +668,39 @@ void CM_TraceThroughBrush( traceWork_t *tw, cbrush_t *brush ) {
 	}
 }
 
+static void CM_CalcTraceBounds( traceWork_t *tw, qboolean expand ) {
+	int i;
+
+	if ( tw->sphere.use ) {
+		for ( i = 0; i < 3; i++ ) {
+			if ( tw->start[i] < tw->end[i] ) {
+				tw->bounds[0][i] = tw->start[i] - Q_fabs( tw->sphere.offset[i] ) - tw->sphere.radius;
+				tw->bounds[1][i] = tw->start[i] + tw->trace.fraction * ( tw->end[i] - tw->start[i] ) + Q_fabs( tw->sphere.offset[i] ) + tw->sphere.radius;
+			} else {
+				tw->bounds[0][i] = tw->start[i] + tw->trace.fraction * ( tw->end[i] - tw->start[i] ) - Q_fabs( tw->sphere.offset[i] ) - tw->sphere.radius;
+				tw->bounds[1][i] = tw->start[i] + Q_fabs( tw->sphere.offset[i] ) + tw->sphere.radius;
+			}
+		}
+	} else {
+		for ( i = 0; i < 3; i++ ) {
+			if ( tw->start[i] < tw->end[i] ) {
+				tw->bounds[0][i] = tw->start[i] + tw->size[0][i];
+				tw->bounds[1][i] = tw->start[i] + tw->trace.fraction * ( tw->end[i] - tw->start[i] ) + tw->size[1][i];
+			} else {
+				tw->bounds[0][i] = tw->start[i] + tw->trace.fraction * ( tw->end[i] - tw->start[i] ) + tw->size[0][i];
+				tw->bounds[1][i] = tw->start[i] + tw->size[1][i];
+			}
+		}
+	}
+
+	if ( expand ) {
+		for ( i = 0; i < 3; i++ ) {
+			tw->bounds[0][i] -= 1.0f;
+			tw->bounds[1][i] += 1.0f;
+		}
+	}
+}
+
 /*
 ================
 CM_TraceThroughLeaf
@@ -678,6 +711,7 @@ void CM_TraceThroughLeaf( traceWork_t *tw, cLeaf_t *leaf ) {
 	int brushnum;
 	cbrush_t    *b;
 	cPatch_t    *patch;
+	float fraction = tw->trace.fraction;
 
 	// trace line against all brushes in the leaf
 	for ( k = 0 ; k < leaf->numLeafBrushes ; k++ ) {
@@ -701,6 +735,10 @@ void CM_TraceThroughLeaf( traceWork_t *tw, cLeaf_t *leaf ) {
 		CM_TraceThroughBrush( tw, b );
 		if ( !tw->trace.fraction ) {
 			return;
+		}
+		if ( tw->trace.fraction < fraction ) {
+			fraction = tw->trace.fraction;
+			CM_CalcTraceBounds( tw, qtrue );
 		}
 	}
 
@@ -727,6 +765,10 @@ void CM_TraceThroughLeaf( traceWork_t *tw, cLeaf_t *leaf ) {
 			CM_TraceThroughPatch( tw, patch );
 			if ( !tw->trace.fraction ) {
 				return;
+			}
+			if ( tw->trace.fraction < fraction ) {
+				fraction = tw->trace.fraction;
+				CM_CalcTraceBounds( tw, qtrue );
 			}
 		}
 	}
@@ -1458,4 +1500,150 @@ void CM_TransformedBoxTrace( trace_t *results, const vec3_t start, const vec3_t 
 	trace.endpos[2] = start[2] + trace.fraction * ( end[2] - start[2] );
 
 	*results = trace;
+}
+
+/*
+==================
+CM_RayTraceReadOnly
+
+Thread-safe, read-only point-ray traversal of static BSP brushes using
+caller-owned checkcount array. Never mutates cm.checkcount or cbrush_t.
+==================
+*/
+static void CM_TraceThroughLeafReadOnly( traceWork_t *tw, const cLeaf_t *leaf, int *brushCheck, int brushCheckCount, int checkVal ) {
+	int k;
+	int brushnum;
+	float fraction = tw->trace.fraction;
+	cbrush_t *b;
+
+	for ( k = 0; k < leaf->numLeafBrushes; k++ ) {
+		brushnum = cm.leafbrushes[leaf->firstLeafBrush + k];
+		if ( brushnum < 0 || brushnum >= cm.numBrushes ) {
+			continue;
+		}
+		if ( brushCheck && brushnum < brushCheckCount ) {
+			if ( brushCheck[brushnum] == checkVal ) {
+				continue;
+			}
+			brushCheck[brushnum] = checkVal;
+		}
+		b = &cm.brushes[brushnum];
+		if ( !( b->contents & tw->contents ) ) {
+			continue;
+		}
+		if ( !CM_BoundsIntersect( tw->bounds[0], tw->bounds[1],
+					b->bounds[0], b->bounds[1] ) ) {
+			continue;
+		}
+		CM_TraceThroughBrush( tw, b );
+		if ( !tw->trace.fraction ) {
+			return;
+		}
+		if ( tw->trace.fraction < fraction ) {
+			fraction = tw->trace.fraction;
+			CM_CalcTraceBounds( tw, qtrue );
+		}
+	}
+}
+
+static void CM_TraceThroughTreeReadOnly( traceWork_t *tw, int num, float p1f, float p2f, const vec3_t p1, const vec3_t p2, int *brushCheck, int brushCheckCount, int checkVal ) {
+	const cNode_t *node;
+	const cplane_t *plane;
+	float t1, t2;
+	float frac, frac2;
+	float idist;
+	vec3_t mid;
+	int side;
+	float midf;
+
+	if ( tw->trace.fraction <= p1f ) {
+		return;
+	}
+
+	if ( num < 0 ) {
+		CM_TraceThroughLeafReadOnly( tw, &cm.leafs[-1 - num], brushCheck, brushCheckCount, checkVal );
+		return;
+	}
+
+	node = &cm.nodes[num];
+	plane = node->plane;
+
+	if ( plane->type < 3 ) {
+		t1 = p1[plane->type] - plane->dist;
+		t2 = p2[plane->type] - plane->dist;
+	} else {
+		t1 = DotProduct( plane->normal, p1 ) - plane->dist;
+		t2 = DotProduct( plane->normal, p2 ) - plane->dist;
+	}
+
+	if ( t1 >= 0 && t2 >= 0 ) {
+		CM_TraceThroughTreeReadOnly( tw, node->children[0], p1f, p2f, p1, p2, brushCheck, brushCheckCount, checkVal );
+		return;
+	}
+	if ( t1 < 0 && t2 < 0 ) {
+		CM_TraceThroughTreeReadOnly( tw, node->children[1], p1f, p2f, p1, p2, brushCheck, brushCheckCount, checkVal );
+		return;
+	}
+
+	if ( t1 < t2 ) {
+		idist = 1.0f / ( t1 - t2 );
+		side = 1;
+		frac2 = t1 * idist;
+		frac = t1 * idist;
+	} else if ( t1 > t2 ) {
+		idist = 1.0f / ( t1 - t2 );
+		side = 0;
+		frac2 = t1 * idist;
+		frac = t1 * idist;
+	} else {
+		side = 0;
+		frac = 1.0f;
+		frac2 = 0.0f;
+	}
+
+	if ( frac < 0.0f ) frac = 0.0f;
+	if ( frac > 1.0f ) frac = 1.0f;
+
+	midf = p1f + ( p2f - p1f ) * frac;
+	mid[0] = p1[0] + frac * ( p2[0] - p1[0] );
+	mid[1] = p1[1] + frac * ( p2[1] - p1[1] );
+	mid[2] = p1[2] + frac * ( p2[2] - p1[2] );
+
+	CM_TraceThroughTreeReadOnly( tw, node->children[side], p1f, midf, p1, mid, brushCheck, brushCheckCount, checkVal );
+
+	if ( frac2 < 0.0f ) frac2 = 0.0f;
+	if ( frac2 > 1.0f ) frac2 = 1.0f;
+
+	midf = p1f + ( p2f - p1f ) * frac2;
+	mid[0] = p1[0] + frac2 * ( p2[0] - p1[0] );
+	mid[1] = p1[1] + frac2 * ( p2[1] - p1[1] );
+	mid[2] = p1[2] + frac2 * ( p2[2] - p1[2] );
+
+	CM_TraceThroughTreeReadOnly( tw, node->children[side ^ 1], midf, p2f, mid, p2, brushCheck, brushCheckCount, checkVal );
+}
+
+void CM_RayTraceReadOnly( trace_t *results, const vec3_t start, const vec3_t end, int brushmask, int *brushCheck, int brushCheckCount, int *patchCheck, int patchCheckCount, int checkVal ) {
+	traceWork_t tw;
+	(void)patchCheck;
+	(void)patchCheckCount;
+
+	Com_Memset( &tw, 0, sizeof( tw ) );
+	tw.trace.fraction = 1.0f;
+	tw.contents = brushmask;
+	tw.isPoint = qtrue;
+	VectorCopy( start, tw.start );
+	VectorCopy( end, tw.end );
+	CM_CalcTraceBounds( &tw, qtrue );
+
+	if ( !cm.numNodes ) {
+		*results = tw.trace;
+		return;
+	}
+
+	CM_TraceThroughTreeReadOnly( &tw, 0, 0.0f, 1.0f, start, end, brushCheck, brushCheckCount, checkVal );
+
+	tw.trace.endpos[0] = start[0] + tw.trace.fraction * ( end[0] - start[0] );
+	tw.trace.endpos[1] = start[1] + tw.trace.fraction * ( end[1] - start[1] );
+	tw.trace.endpos[2] = start[2] + tw.trace.fraction * ( end[2] - start[2] );
+	*results = tw.trace;
 }

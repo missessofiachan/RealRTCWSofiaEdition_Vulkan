@@ -51,12 +51,45 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "../steam/steam.h"
 
+#define SURVIVAL_MAX_SPAWNS_PER_FRAME 2
+
+static int g_survivalSpawnFrameTime = -1;
+static int g_survivalSpawnsThisFrame = 0;
+
+/*
+============
+AICast_SurvivalCanSpawnThisFrame
+============
+*/
+static qboolean AICast_SurvivalCanSpawnThisFrame( void ) {
+	if ( g_survivalSpawnFrameTime != level.time ) {
+		g_survivalSpawnFrameTime = level.time;
+		g_survivalSpawnsThisFrame = 0;
+	}
+	return ( g_survivalSpawnsThisFrame < SURVIVAL_MAX_SPAWNS_PER_FRAME ) ? qtrue : qfalse;
+}
+
+/*
+============
+AICast_SurvivalNoteSpawnThisFrame
+============
+*/
+static void AICast_SurvivalNoteSpawnThisFrame( void ) {
+	if ( g_survivalSpawnFrameTime != level.time ) {
+		g_survivalSpawnFrameTime = level.time;
+		g_survivalSpawnsThisFrame = 0;
+	}
+	g_survivalSpawnsThisFrame++;
+}
+
 /*
 ============
 AICast_InitSurvival
 ============
 */
 void AICast_InitSurvival(void) {
+	g_survivalSpawnFrameTime = -1;
+	g_survivalSpawnsThisFrame = 0;
 	svParams.killCountRequirement = svParams.initialKillCountRequirement;
 	svParams.spawnedThisWave = 0;
 	svParams.spawnedThisWaveFriendly = 0;
@@ -173,7 +206,9 @@ void AIChar_AIScript_AlertEntity_Survival( gentity_t *ent ) {
 	}
 
     
-	   if ( svParams.activeAI[ent->aiCharacter] >= svParams.maxActiveAI[ent->aiCharacter] || !svParams.waveInProgress)  { 
+	   if ( (ent->aiTeam != 1 && svParams.spawnedThisWave >= svParams.killCountRequirement) ||
+		    svParams.activeAI[ent->aiCharacter] >= svParams.maxActiveAI[ent->aiCharacter] ||
+		    !svParams.waveInProgress )  { 
 		cs->aiFlags |= AIFL_WAITINGTOSPAWN;
 		return;
 	   }
@@ -181,6 +216,11 @@ void AIChar_AIScript_AlertEntity_Survival( gentity_t *ent ) {
 	    // Prevent friendly AI from spawning if respawnsleft is 0
 		if (ent->aiTeam == 1 && cs->respawnsleft == 0) {
 			cs->aiFlags |= AIFL_WAITINGTOSPAWN; // Mark as waiting to spawn
+			return;
+		}
+
+		if ( !AICast_SurvivalCanSpawnThisFrame() ) {
+			cs->aiFlags |= AIFL_WAITINGTOSPAWN;
 			return;
 		}
 
@@ -207,6 +247,7 @@ void AIChar_AIScript_AlertEntity_Survival( gentity_t *ent ) {
 	} else { 
 		svParams.spawnedThisWave++;
 	}
+	AICast_SurvivalNoteSpawnThisFrame();
 
 	// make it think so we update animations/angles
 	AICast_Think( ent->s.number, (float)FRAMETIME / 1000 );
@@ -1516,7 +1557,7 @@ void AICast_CheckSurvivalProgression(gentity_t *attacker) {
 		}
 	}
 
-	if (svParams.waveKillCount == svParams.killCountRequirement && !svParams.wavePending) {
+	if (svParams.waveKillCount >= svParams.killCountRequirement && !svParams.wavePending) {
         //  DEBUG: progression triggered
         //Com_Printf("^1[AI_SURVIVE] Wave %d complete! Triggering intermission and progression.^7\n", svParams.waveCount);
 
@@ -1578,17 +1619,33 @@ void AICast_TickSurvivalWave(void) {
     // special waves logic
     svParams.specialWaveActive = qfalse;
     if (AICast_ShouldStartSpecialWave()) {
-        svParams.specialWaveActive = qtrue;
-        svParams.lastSpecialWave   = wave;
+        qboolean hasSpecialLoper = qfalse;
+        for (int i = 0; i < level.num_entities; i++) {
+            gentity_t *ent = &g_entities[i];
+            if (ent->inuse && ent->client && ent->aiTeam != 1 && ent->aiCharacter == AICHAR_LOPER_SPECIAL) {
+                hasSpecialLoper = qtrue;
+                break;
+            }
+        }
+        if (hasSpecialLoper) {
+            svParams.specialWaveActive = qtrue;
+            svParams.lastSpecialWave   = wave;
 
-        // Scale LOPER count a bit with wave number, but keep it simple
-        int lopers = svParams.specialLopersInitialCount + svParams.specialLopersIncrease * (wave - svParams.specialWaveMinStart);
-        if (lopers < svParams.specialLopersInitialCount) lopers = svParams.specialLopersInitialCount;
+            // Scale LOPER count a bit with wave number, but keep it simple
+            int lopers = svParams.specialLopersInitialCount + svParams.specialLopersIncrease * (wave - svParams.specialWaveMinStart);
+            if (lopers < svParams.specialLopersInitialCount) lopers = svParams.specialLopersInitialCount;
 
-        // On special wave the kill requirement is exactly the number of LOPERs
-        svParams.killCountRequirement = lopers;
+            // On special wave the kill requirement is exactly the number of LOPERs
+            svParams.killCountRequirement = lopers;
 
-        svParams.maxActiveAI[AICHAR_LOPER_SPECIAL] = (lopers < svParams.specialLopersMax) ? lopers : svParams.specialLopersMax;
+            svParams.maxActiveAI[AICHAR_LOPER_SPECIAL] = (lopers < svParams.specialLopersMax) ? lopers : svParams.specialLopersMax;
+        } else {
+            Com_Printf("^3[AI_SURVIVE] WARNING: Special wave skipped on wave %d (no AICHAR_LOPER_SPECIAL entities on map)^7\n", wave);
+            svParams.killCountRequirement = killReq;
+            if (wave > 1) {
+                AICast_UpdateMaxActiveAI();
+            }
+        }
 
         // (Optional) You can mute growth of other classes this wave by skipping UpdateMaxActiveAI
     } else {
@@ -1650,6 +1707,10 @@ void AICast_SurvivalRespawn(gentity_t *ent, cast_state_t *cs) {
 
 	if (!svParams.specialWaveActive && ent->aiTeam != 1 && ent->aiCharacter == AICHAR_LOPER_SPECIAL)
 	{
+		return;
+	}
+
+	if ( !AICast_SurvivalCanSpawnThisFrame() ) {
 		return;
 	}
 
@@ -1740,6 +1801,7 @@ void AICast_SurvivalRespawn(gentity_t *ent, cast_state_t *cs) {
 				} else { 
 					svParams.spawnedThisWave++;
 				}
+				AICast_SurvivalNoteSpawnThisFrame();
 
 			} else {
 				// can't spawn yet, so set bbox back, and wait
