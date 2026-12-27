@@ -331,6 +331,7 @@ typedef struct
 	VkPipeline gammaPipeline;
 	float gammaValue;
 	float overbrightScale;
+	float sharpen;
 
 	VkRenderPass renderPass;
 	VkRenderPass renderPassKeepDepth;                      // renderPass, storing depth for the soft particle copy
@@ -2785,7 +2786,7 @@ static qboolean VK_CreateGammaPipelineLayout(void)
 
 	Com_Memset(&pushRange, 0, sizeof(pushRange));
 	pushRange.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-	pushRange.size       = 2 * sizeof(float);
+	pushRange.size       = 4 * sizeof(float);
 
 	Com_Memset(&layoutInfo, 0, sizeof(layoutInfo));
 	layoutInfo.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -2796,6 +2797,7 @@ static qboolean VK_CreateGammaPipelineLayout(void)
 
 	vk.gammaValue      = 1.0f;
 	vk.overbrightScale = 1.0f;
+	vk.sharpen         = 0.0f;
 
 	return VK_CheckResult(vkCreatePipelineLayout(vk.device, &layoutInfo, NULL, &vk.gammaPipelineLayout), "vkCreatePipelineLayout(gamma)");
 }
@@ -7611,7 +7613,7 @@ void VK_EndFrame(void)
 		VkRenderPassBeginInfo presentInfoRP;
 		VkViewport            viewport;
 		VkRect2D              scissor;
-		float                 push[2];
+		float                 push[4];
 
 		Com_Memset(&presentInfoRP, 0, sizeof(presentInfoRP));
 		presentInfoRP.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -7637,6 +7639,8 @@ void VK_EndFrame(void)
 
 		push[0] = vk.gammaValue;
 		push[1] = vk.overbrightScale;
+		push[2] = vk.sharpen;
+		push[3] = 0.0f;
 		vkCmdPushConstants(presentCB, vk.gammaPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), push);
 
 		vkCmdDraw(presentCB, 3, 1, 0, 0);
@@ -10717,10 +10721,11 @@ void VK_SetTextureMode(int minFilter, int magFilter)
  * @brief Values for the final gamma pass (set every frame by
  * R_ScreenGamma(); renderer1's u_gamma / u_overBrightBits uniforms).
  */
-void VK_SetGammaParams(float gamma, float overbrightScale)
+void VK_SetGammaParams(float gamma, float overbrightScale, float sharpen)
 {
 	vk.gammaValue      = (gamma > 0.0f) ? gamma : 1.0f;
 	vk.overbrightScale = overbrightScale;
+	vk.sharpen         = sharpen;
 }
 
 /**

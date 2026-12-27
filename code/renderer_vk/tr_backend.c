@@ -1059,11 +1059,11 @@ void RB_GammaScreen(void)
 	// them (r_ignorehwgamma, see R_Init())
 	if (tr.gammaInShader)
 	{
-		VK_SetGammaParams(r_gamma->value, (float)(1 << tr.overbrightBits));
+		VK_SetGammaParams(r_gamma->value, (float)(1 << tr.overbrightBits), r_vkSharpen ? Com_Clamp(0.0f, 1.0f, r_vkSharpen->value) : 0.0f);
 	}
 	else
 	{
-		VK_SetGammaParams(1.0f, 1.0f);
+		VK_SetGammaParams(1.0f, 1.0f, r_vkSharpen ? Com_Clamp(0.0f, 1.0f, r_vkSharpen->value) : 0.0f);
 	}
 }
 

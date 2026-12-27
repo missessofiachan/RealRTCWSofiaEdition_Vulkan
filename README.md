@@ -89,7 +89,7 @@ This branch is a clean rebuild from `upstream/main` with the **ET:Legacy Vulkan 
   - Default-on `com_sofia_profiler` (`sofia_perf.log`, `sofia_prof`, `sofia_stalls`, `scr_update`/`render_endframe` zones in `cl_scrn.c`, Perfetto trace export via `sofia_prof_dump`).
 - **Renderer & Vulkan Backend (`code/renderer_vk/`, `code/sdl/sdl_vkimp.c`):**
   - **Vulkan Default (`cl_renderer "vulkan"`):** Dynamically loaded via SDL3 (`SDL_Vulkan_LoadLibrary`, `SDL_WINDOW_VULKAN`, Wayland HiDPI `SDL_GetWindowSizeInPixels`, zero `-lvulkan` hard link), with 32 GLSL shaders compiled to SPIR-V via `glslc` and embedded at build time.
-  - **GPU-Driven Pipeline:** Compute-shader world culling (`world_cull.comp`) with indirect draws, bindless 2D/3D texture batching, GPU-side MD3/MDC vertex interpolation, instanced foliage, disk pipeline caching (`vkpipelines.bin`), MSAA (`r_ext_multisample`), render scaling (`r_scale`), and Vulkan GPU timestamp queries for `sofia_profiler`.
+  - **GPU-Driven Pipeline:** Compute-shader world culling (`world_cull.comp`) with indirect draws, bindless 2D/3D texture batching, GPU-side MD3/MDC vertex interpolation and MDS skeletal skinning (`tr3d_skin.vert`), instanced foliage, disk pipeline caching (`vkpipelines.bin`), default 4x MSAA (`r_ext_multisample 4`), soft particles (`r_softParticles 1`), render scaling (`r_scale`), Contrast Adaptive Sharpening (`r_vkSharpen 0.25`), and Vulkan GPU timestamp queries for `sofia_profiler`.
   - **OpenGL1 Fallback (`cl_renderer "opengl1"`):** Upstream `renderer_sp_opengl1_x86_64.so` coexists cleanly and is used automatically if Vulkan fails to load.
 
 ---

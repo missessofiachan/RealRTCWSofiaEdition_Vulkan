@@ -64,6 +64,10 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 
 	// Renderer & Visuals
 	{ "Renderer & Visuals", "cl_renderer",                   "vulkan",  "vulkan or opengl1; requires vid_restart" },
+	{ "Renderer & Visuals", "r_softParticles",               "1",       "0/1: Depth-faded soft particles for smoke/fire/explosions (Vulkan)" },
+	{ "Renderer & Visuals", "r_ext_multisample",             "4",       "0/2/4/8: Hardware MSAA samples on Vulkan scene target; requires vid_restart" },
+	{ "Renderer & Visuals", "r_scale",                       "1",       "0.2-4.0: Internal 3D render resolution scale; requires vid_restart" },
+	{ "Renderer & Visuals", "r_vkSharpen",                   "0.25",    "0.0-1.0: Contrast Adaptive Sharpening (CAS) strength in Vulkan gamma pass" },
 
 	// Profiler & Diagnostics
 	{ "Profiler & Diagnostics", "sofia_profiler",            "1",       "0/1: Default-on CPU/GPU/memory/storage profiler" },
