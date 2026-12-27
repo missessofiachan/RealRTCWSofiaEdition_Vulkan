@@ -213,7 +213,7 @@ void VK_SetClearColor(float r, float g, float b, float a);
  * @brief Gamma and overbright multiplier applied by the final
  * offscreen -> swapchain pass in VK_EndFrame().
  */
-void VK_SetGammaParams(float gamma, float overbrightScale, float sharpen);
+void VK_SetGammaParams(float gamma, float overbrightScale, float sharpen, float bloomThreshold, float bloomIntensity);
 
 /**
  * @brief Stencil bits of the depth attachment (0 or 8).

@@ -237,6 +237,10 @@ cvar_t *r_noborder;
 cvar_t *r_saveFontData;
 cvar_t *r_softParticles;
 cvar_t *r_vkSharpen;
+cvar_t *r_hdr;
+cvar_t *r_bloom;
+cvar_t *r_bloom_threshold;
+cvar_t *r_bloom_intensity;
 
 /**
  * @brief R_Register
@@ -394,8 +398,12 @@ void R_Register(void)
 	// bindless textures for the 2D path, so 2D draws batch across textures
 	// (0 = one descriptor set per image as before; read at vid_restart)
 	r_vkBindless    = ri.Cvar_Get("r_vkBindless", "1", 0);
-	r_softParticles = ri.Cvar_Get("r_softParticles", "1", CVAR_ARCHIVE_ND);
-	r_vkSharpen     = ri.Cvar_Get("r_vkSharpen", "0.25", CVAR_ARCHIVE);
+	r_softParticles   = ri.Cvar_Get("r_softParticles", "1", CVAR_ARCHIVE_ND);
+	r_vkSharpen       = ri.Cvar_Get("r_vkSharpen", "0.25", CVAR_ARCHIVE);
+	r_hdr             = ri.Cvar_Get("r_hdr", "1", CVAR_ARCHIVE | CVAR_LATCH);
+	r_bloom           = ri.Cvar_Get("r_bloom", "1", CVAR_ARCHIVE);
+	r_bloom_threshold = ri.Cvar_Get("r_bloom_threshold", "0.85", CVAR_ARCHIVE);
+	r_bloom_intensity = ri.Cvar_Get("r_bloom_intensity", "0.35", CVAR_ARCHIVE);
 
 	// keep compiled pipelines between runs in vkpipelines.bin in the homepath,
 	// and create at startup the pipelines of the built-in list and those

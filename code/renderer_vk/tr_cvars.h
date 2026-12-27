@@ -155,6 +155,10 @@ extern cvar_t *r_noborder;
 extern cvar_t *r_saveFontData;
 extern cvar_t *r_softParticles;
 extern cvar_t *r_vkSharpen;
+extern cvar_t *r_hdr;
+extern cvar_t *r_bloom;
+extern cvar_t *r_bloom_threshold;
+extern cvar_t *r_bloom_intensity;
 
 extern cvar_t *r_screenshotFormat;
 extern cvar_t *r_screenshotJpegQuality;

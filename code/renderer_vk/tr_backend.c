@@ -1057,13 +1057,20 @@ void RB_GammaScreen(void)
 	// r_gamma and the overbright scale for VK_EndFrame()'s gamma pass
 	// (renderer1's R_ScreenGamma()); neutral when the pass doesn't apply
 	// them (r_ignorehwgamma, see R_Init())
-	if (tr.gammaInShader)
 	{
-		VK_SetGammaParams(r_gamma->value, (float)(1 << tr.overbrightBits), r_vkSharpen ? Com_Clamp(0.0f, 1.0f, r_vkSharpen->value) : 0.0f);
-	}
-	else
-	{
-		VK_SetGammaParams(1.0f, 1.0f, r_vkSharpen ? Com_Clamp(0.0f, 1.0f, r_vkSharpen->value) : 0.0f);
+		float sharpen        = r_vkSharpen ? Com_Clamp(0.0f, 1.0f, r_vkSharpen->value) : 0.0f;
+		float bloomThreshold = r_bloom_threshold ? Com_Clamp(0.1f, 4.0f, r_bloom_threshold->value) : 0.85f;
+		float bloomIntensity = (r_bloom && r_bloom->integer && r_bloom_intensity)
+		                       ? Com_Clamp(0.0f, 2.0f, r_bloom_intensity->value)
+		                       : 0.0f;
+		if (tr.gammaInShader)
+		{
+			VK_SetGammaParams(r_gamma->value, (float)(1 << tr.overbrightBits), sharpen, bloomThreshold, bloomIntensity);
+		}
+		else
+		{
+			VK_SetGammaParams(1.0f, 1.0f, sharpen, bloomThreshold, bloomIntensity);
+		}
 	}
 }
 
