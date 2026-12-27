@@ -387,6 +387,15 @@ void R_AddMDCSurfaces(trRefEntity_t *ent)
 	surface = ( mdcSurface_t * )((byte *)header + header->ofsSurfaces);
 	for (i = 0 ; i < header->numSurfaces ; i++)
 	{
+		if (!Q_stricmp(surface->name, "h_blink"))
+		{
+			if (!(ent->e.renderfx & RF_BLINK))
+			{
+				surface = (mdcSurface_t *)((byte *)surface + surface->ofsEnd);
+				continue;
+			}
+		}
+
 		if (ent->e.customShader)
 		{
 			shader = R_GetShaderByHandle(ent->e.customShader);

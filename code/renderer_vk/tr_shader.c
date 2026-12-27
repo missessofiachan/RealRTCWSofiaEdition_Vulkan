@@ -1833,6 +1833,11 @@ static qboolean ParseShader(char **text)
 			shader.noPicMip = qtrue;
 			continue;
 		}
+		// RTCW-SP character picmip directive (must not abort ParseShader)
+		else if (!Q_stricmp(token, "picmip2"))
+		{
+			continue;
+		}
 		// polygonOffset
 		else if (!Q_stricmp(token, "polygonOffset"))
 		{
