@@ -6025,7 +6025,7 @@ static VkPipeline VK_CreateScenePipelineVariant(unsigned long stateBits, int cul
 		bindingCount   = 0;
 		attributeCount = 0;
 	}
-	else if (vertexSource == VK_VERTS_MD3)
+	else if (vertexSource == VK_VERTS_MD3 || vertexSource == VK_VERTS_MD3_DLIGHT)
 	{
 		// binding 0: the entity's frame, 1: its oldframe (md3XyzNormal_t:
 		// short xyz[3], short latlong normal; MDC: base frames), 2: texture
