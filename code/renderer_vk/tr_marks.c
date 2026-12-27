@@ -701,7 +701,11 @@ int R_MarkFragments(int numPoints, const vec3_t *points, const vec3_t projection
 			indexes = cts->indexes;
 			for (k = 0 ; k < cts->numIndexes ; k += 3)
 			{
-				if (!oldMapping && DotProduct(cts->verts[indexes[k]].normal, projectionDir) < 0.05f)
+				// the projection points into the surface, so a surface that
+				// receives the mark has a normal opposing projectionDir
+				// (same test as the SF_GRID path); Vulkan loads planar BSP
+				// faces as SF_TRIANGLES, so this is the main world path
+				if (DotProduct(cts->verts[indexes[k]].normal, projectionDir) > -0.1f)
 				{
 					continue;
 				}
