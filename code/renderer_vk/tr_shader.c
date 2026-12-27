@@ -3934,6 +3934,15 @@ static void BuildShaderChecksumLookup(void)
 		{
 			break;
 		}
+		if (token[0] == '{' && token[1] == '\0')
+		{
+			SkipBracedSection(&p, 1);
+			continue;
+		}
+		if (token[0] == '}' && token[1] == '\0')
+		{
+			continue;
+		}
 
 		// get it's checksum
 		checksum = generateHashValue(token);
@@ -3962,7 +3971,13 @@ static void BuildShaderChecksumLookup(void)
 		}
 
 		// skip the actual shader section
-		SkipBracedSection(&p, 0);
+		{
+			char *nextTok = COM_ParseExt(&p, qtrue);
+			if (nextTok[0] == '{' && nextTok[1] == '\0')
+			{
+				SkipBracedSection(&p, 1);
+			}
+		}
 	}
 }
 
