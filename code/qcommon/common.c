@@ -1963,6 +1963,32 @@ For controlling environment variables
 ==================
 */
 
+static qboolean Com_ExecBaseGameCfg( const char *filename ) {
+	char path[MAX_OSPATH];
+	fileHandle_t f = 0;
+	long len;
+	char *buf;
+
+	Com_sprintf( path, sizeof( path ), "%s/%s", BASEGAME, filename );
+	len = FS_SV_FOpenFileRead( path, &f );
+	if ( !f || len <= 0 ) {
+		if ( f ) {
+			FS_FCloseFile( f );
+		}
+		return qfalse;
+	}
+
+	buf = Z_Malloc( len + 1 );
+	FS_Read( buf, len, f );
+	buf[len] = '\0';
+	FS_FCloseFile( f );
+
+	Cbuf_ExecuteText( EXEC_INSERT, buf );
+	Cbuf_Execute();
+	Z_Free( buf );
+	return qtrue;
+}
+
 void Com_ExecuteCfg(void)
 {
 	Cbuf_ExecuteText(EXEC_NOW, "exec realrtcwdefault.cfg\n");
@@ -1976,12 +2002,17 @@ void Com_ExecuteCfg(void)
 	if(!Com_SafeMode())
 	{
 		// skip the wolfconfig.cfg and autoexec.cfg if "safe" is on the command line
-		Cbuf_ExecuteText(EXEC_NOW, "exec " RRTCW_BINDINGS "\n");
-		Cbuf_Execute();
-		Cbuf_ExecuteText(EXEC_NOW, "exec " RRTCW_VARIABLES "\n");
-		Cbuf_Execute();
+		if ( !Com_ExecBaseGameCfg( RRTCW_BINDINGS ) ) {
+			Cbuf_ExecuteText(EXEC_NOW, "exec " RRTCW_BINDINGS "\n");
+			Cbuf_Execute();
+		}
+		if ( !Com_ExecBaseGameCfg( RRTCW_VARIABLES ) ) {
+			Cbuf_ExecuteText(EXEC_NOW, "exec " RRTCW_VARIABLES "\n");
+			Cbuf_Execute();
+		}
 		Cbuf_ExecuteText(EXEC_NOW, "exec autoexec.cfg\n");
 		Cbuf_Execute();
+		Com_ExecBaseGameCfg( "sofia_cvars.cfg" );
 		Cvar_RegisterSofiaDefaults();
 	}
 }
@@ -2577,7 +2608,11 @@ void Com_ReadFromPipe( void )
 void Com_WriteVariablesToFile( const char *filename ) {
 	fileHandle_t f;
 
-	f = FS_FOpenFileWrite( filename );
+	if ( !Q_stricmp( filename, RRTCW_VARIABLES ) ) {
+		f = FS_SV_FOpenFileWrite( va( "%s/%s", BASEGAME, filename ) );
+	} else {
+		f = FS_FOpenFileWrite( filename );
+	}
 	if ( !f ) {
 		Com_Printf( "Couldn't write %s.\n", filename );
 		return;
@@ -2588,7 +2623,7 @@ void Com_WriteVariablesToFile( const char *filename ) {
 	FS_FCloseFile( f );
 
 	{
-		fileHandle_t sf = FS_FOpenFileWrite( "sofia_cvars.cfg" );
+		fileHandle_t sf = FS_SV_FOpenFileWrite( va( "%s/%s", BASEGAME, "sofia_cvars.cfg" ) );
 		if ( sf ) {
 			Cvar_WriteSofiaVariables( sf );
 			FS_FCloseFile( sf );
@@ -2599,7 +2634,11 @@ void Com_WriteVariablesToFile( const char *filename ) {
 void Com_WriteBindingsToFile( const char *filename ) {
 	fileHandle_t f;
 
-	f = FS_FOpenFileWrite( filename );
+	if ( !Q_stricmp( filename, RRTCW_BINDINGS ) ) {
+		f = FS_SV_FOpenFileWrite( va( "%s/%s", BASEGAME, filename ) );
+	} else {
+		f = FS_FOpenFileWrite( filename );
+	}
 	if ( !f ) {
 		Com_Printf( "Couldn't write %s.\n", filename );
 		return;
