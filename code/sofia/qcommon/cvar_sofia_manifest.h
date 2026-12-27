@@ -63,7 +63,7 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "Sound & OpenAL EFX Acoustics", "s_sofiaBlastDuck",         "1",    "0/1: Duck ambient loops on explosions & voice callouts" },
 
 	// Renderer & Visuals
-	{ "Renderer & Visuals", "cl_renderer",                   "opengl1", "opengl1 (rend1); requires vid_restart" },
+	{ "Renderer & Visuals", "cl_renderer",                   "vulkan",  "vulkan or opengl1; requires vid_restart" },
 
 	// Profiler & Diagnostics
 	{ "Profiler & Diagnostics", "sofia_profiler",            "1",       "0/1: Default-on CPU/GPU/memory/storage profiler" },
