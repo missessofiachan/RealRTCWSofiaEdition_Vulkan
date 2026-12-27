@@ -8765,8 +8765,11 @@ void VK_EndFrame(void)
 			vkCmdSetScissor(presentCB, 0, 1, &bScissor);
 			vkCmdBindPipeline(presentCB, VK_PIPELINE_BIND_POINT_GRAPHICS, vk.bloomExtractPipeline);
 			vkCmdBindDescriptorSets(presentCB, VK_PIPELINE_BIND_POINT_GRAPHICS, vk.bloomPipelineLayout, 0, 1, &vk.sceneColorDescriptor, 0, NULL);
-			bPush[0] = vk.bloomThreshold;
-			bPush[1] = 0.25f;
+			{
+				float ob = (vk.overbrightScale > 0.01f) ? vk.overbrightScale : 1.0f;
+				bPush[0] = vk.bloomThreshold / ob;
+				bPush[1] = 0.25f / ob;
+			}
 			bPush[2] = 1.0f / (float)vk.sceneExtent.width;
 			bPush[3] = 1.0f / (float)vk.sceneExtent.height;
 			vkCmdPushConstants(presentCB, vk.bloomPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(bPush), bPush);
