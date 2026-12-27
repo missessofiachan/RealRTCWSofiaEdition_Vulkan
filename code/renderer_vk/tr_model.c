@@ -2410,7 +2410,7 @@ byte *membase = NULL;
 int  hunkmaxsize;
 int  cursize;
 
-#define R_HUNK_MEGS     24
+#define R_HUNK_MEGS     128
 #define R_HUNK_SIZE     (R_HUNK_MEGS * 1024 * 1024)
 
 /**
