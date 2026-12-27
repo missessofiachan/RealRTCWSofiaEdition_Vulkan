@@ -410,41 +410,18 @@ void R_AddMDCSurfaces(trRefEntity_t *ent)
 
 			// match the surface name to something in the skin file
 			shader = tr.defaultShader;
-			// added blink
-			if (ent->e.renderfx & RF_BLINK)
+			hash   = Com_HashKey(surface->name, sizeof(surface->name));
+			for (j = 0 ; j < skin->numSurfaces ; j++)
 			{
-				char *s = va("%s_b", surface->name);   // append '_b' for 'blink'
-
-				hash = Com_HashKey(s, strlen(s));
-				for (j = 0 ; j < skin->numSurfaces ; j++)
+				// the names have both been lowercased
+				if (hash != skin->surfaces[j].hash)
 				{
-					if (hash != skin->surfaces[j].hash)
-					{
-						continue;
-					}
-					if (!strcmp(skin->surfaces[j].name, s))
-					{
-						shader = skin->surfaces[j].shader;
-						break;
-					}
+					continue;
 				}
-			}
-
-			if (shader == tr.defaultShader)        // blink reference in skin was not found
-			{
-				hash = Com_HashKey(surface->name, sizeof(surface->name));
-				for (j = 0 ; j < skin->numSurfaces ; j++)
+				if (!strcmp(skin->surfaces[j].name, surface->name))
 				{
-					// the names have both been lowercased
-					if (hash != skin->surfaces[j].hash)
-					{
-						continue;
-					}
-					if (!strcmp(skin->surfaces[j].name, surface->name))
-					{
-						shader = skin->surfaces[j].shader;
-						break;
-					}
+					shader = skin->surfaces[j].shader;
+					break;
 				}
 			}
 		}
