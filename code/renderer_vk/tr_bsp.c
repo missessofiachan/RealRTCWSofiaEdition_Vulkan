@@ -2859,6 +2859,121 @@ void RE_LoadWorldMap(const char *name)
 	// Vulkan: GPU world culling data (needs the leaves and the fogs)
 	R_VkBuildWorldCull();
 
+	// Vulkan: optional hardware ray-traced shadow acceleration structure (bmodels[0] static world)
+	if (VK_RTSupported() && s_worldData.numBModels > 0)
+	{
+		const bmodel_t *worldModel = &s_worldData.bmodels[0];
+		int            numVerts = 0, numIndices = 0;
+		int            i;
+
+		for (i = 0; i < worldModel->numSurfaces; i++)
+		{
+			msurface_t *surf = worldModel->firstSurface + i;
+
+			if (!surf->data || !surf->shader || surf->shader->isSky ||
+			    surf->shader->sort > SS_OPAQUE ||
+			    (surf->shader->surfaceFlags & (SURF_NODRAW | SURF_HINT | SURF_SKIP)))
+			{
+				continue;
+			}
+			if (*surf->data == SF_TRIANGLES)
+			{
+				const srfTriangles_t *tri = (const srfTriangles_t *)surf->data;
+				numVerts   += tri->numVerts;
+				numIndices += tri->numIndexes;
+			}
+			else if (*surf->data == SF_GRID)
+			{
+				const srfGridMesh_t *grid = (const srfGridMesh_t *)surf->data;
+				if (grid->width > 1 && grid->height > 1)
+				{
+					numVerts   += grid->width * grid->height;
+					numIndices += (grid->width - 1) * (grid->height - 1) * 6;
+				}
+			}
+		}
+
+		if (numVerts > 0 && numIndices >= 3)
+		{
+			float    *rtVerts   = (float *)malloc((size_t)numVerts * 3 * sizeof(float));
+			uint32_t *rtIndices = (uint32_t *)malloc((size_t)numIndices * sizeof(uint32_t));
+
+			if (rtVerts && rtIndices)
+			{
+				int vOff = 0, iOff = 0;
+
+				for (i = 0; i < worldModel->numSurfaces; i++)
+				{
+					msurface_t *surf = worldModel->firstSurface + i;
+
+					if (!surf->data || !surf->shader || surf->shader->isSky ||
+					    surf->shader->sort > SS_OPAQUE ||
+					    (surf->shader->surfaceFlags & (SURF_NODRAW | SURF_HINT | SURF_SKIP)))
+					{
+						continue;
+					}
+					if (*surf->data == SF_TRIANGLES)
+					{
+						const srfTriangles_t *tri = (const srfTriangles_t *)surf->data;
+						int                  k;
+
+						for (k = 0; k < tri->numVerts; k++)
+						{
+							rtVerts[(vOff + k) * 3 + 0] = tri->verts[k].xyz[0];
+							rtVerts[(vOff + k) * 3 + 1] = tri->verts[k].xyz[1];
+							rtVerts[(vOff + k) * 3 + 2] = tri->verts[k].xyz[2];
+						}
+						for (k = 0; k < tri->numIndexes; k++)
+						{
+							rtIndices[iOff + k] = (uint32_t)(vOff + tri->indexes[k]);
+						}
+						vOff += tri->numVerts;
+						iOff += tri->numIndexes;
+					}
+					else if (*surf->data == SF_GRID)
+					{
+						const srfGridMesh_t *grid = (const srfGridMesh_t *)surf->data;
+						int                  r, c, count;
+
+						if (grid->width <= 1 || grid->height <= 1)
+						{
+							continue;
+						}
+						count = grid->width * grid->height;
+						for (r = 0; r < count; r++)
+						{
+							rtVerts[(vOff + r) * 3 + 0] = grid->verts[r].xyz[0];
+							rtVerts[(vOff + r) * 3 + 1] = grid->verts[r].xyz[1];
+							rtVerts[(vOff + r) * 3 + 2] = grid->verts[r].xyz[2];
+						}
+						for (r = 0; r < grid->height - 1; r++)
+						{
+							for (c = 0; c < grid->width - 1; c++)
+							{
+								uint32_t v00 = (uint32_t)(vOff + r * grid->width + c);
+								uint32_t v01 = v00 + 1;
+								uint32_t v10 = v00 + (uint32_t)grid->width;
+								uint32_t v11 = v10 + 1;
+
+								rtIndices[iOff++] = v00;
+								rtIndices[iOff++] = v01;
+								rtIndices[iOff++] = v10;
+								rtIndices[iOff++] = v01;
+								rtIndices[iOff++] = v11;
+								rtIndices[iOff++] = v10;
+							}
+						}
+						vOff += count;
+					}
+				}
+
+				VK_BuildWorldRT(rtVerts, vOff, rtIndices, iOff);
+			}
+			free(rtVerts);
+			free(rtIndices);
+		}
+	}
+
 	// reset fog to world fog (if present)
 	R_SetFog(FOG_CMD_SWITCHFOG, FOG_MAP, 20, 0, 0, 0, 0);
 

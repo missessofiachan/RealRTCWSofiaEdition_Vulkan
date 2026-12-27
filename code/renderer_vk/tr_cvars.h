@@ -161,6 +161,7 @@ extern cvar_t *r_bloom;
 extern cvar_t *r_bloom_threshold;
 extern cvar_t *r_bloom_intensity;
 extern cvar_t *r_dlightMode;
+extern cvar_t *r_rtShadows;
 
 extern cvar_t *r_screenshotFormat;
 extern cvar_t *r_screenshotJpegQuality;

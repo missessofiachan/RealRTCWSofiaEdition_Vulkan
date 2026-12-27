@@ -294,4 +294,7 @@ void VK_Draw3DLightmapped(struct shaderCommands_s *input, struct image_s *base, 
 void VK_Draw3DTwoStage(struct shaderCommands_s *input, struct image_s *image0, struct image_s *image1, const byte (*colors0)[4],
                        const byte (*colors1)[4], unsigned long stateBits0, unsigned long blendBits1, int cullType);
 
+qboolean VK_RTSupported(void);
+qboolean VK_BuildWorldRT(const float *verts, int numVerts, const uint32_t *indices, int numIndices);
+
 #endif // VK_H

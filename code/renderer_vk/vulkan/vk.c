@@ -168,6 +168,7 @@ typedef struct
 #define VK_VERTS_FOLIAGE          13 // static buffer + foliage instance buffer (vkFoliageInstance_t), culled in tr3d_foliage.vert
 #define VK_VERTS_FOLIAGE_FOG      14 // as VK_VERTS_FOLIAGE, fog pass: fog texcoords from push constants (tr3d_foliage_fog.vert)
 #define VK_VERTS_SOFT             15 // as VK_VERTS_ARENA, soft particles: tr3d_soft(_ms).frag, the view's depth in set 1
+#define VK_VERTS_STATIC_DLIGHT_RT 16 // static buffer, lightmapped, dlight + hardware RT shadows (uTlas in set 3)
 #define VK_VERTS_MD3              7 // mesh buffer: frame, oldframe (md3XyzNormal_t), texcoords, MDC compressed frame, oldframe; tr3d_md3.vert, normal tables in set 1
 
 // MD3/MDC frames + texcoords + triangles of every loaded model (VK_WriteMeshData)
@@ -729,6 +730,28 @@ typedef struct
 	VkShaderModule scene2StageFragModule;
 	VkShaderModule sceneSoftFragModule;
 	VkShaderModule sceneSoftMSFragModule;
+
+	// Optional hardware ray-traced shadows (VK_KHR_ray_query + VK_KHR_acceleration_structure)
+	qboolean rtSupported;
+	qboolean rtReady;
+	uint32_t rtScratchAlign;
+	PFN_vkGetBufferDeviceAddress                  getBufferDeviceAddress;
+	PFN_vkGetAccelerationStructureBuildSizesKHR   getASBuildSizes;
+	PFN_vkCreateAccelerationStructureKHR          createAS;
+	PFN_vkDestroyAccelerationStructureKHR         destroyAS;
+	PFN_vkCmdBuildAccelerationStructuresKHR       cmdBuildAS;
+	PFN_vkGetAccelerationStructureDeviceAddressKHR getASDeviceAddress;
+	VkDescriptorSetLayout                         tlasSetLayout;
+	VkDescriptorPool                              tlasDescriptorPool;
+	VkDescriptorSet                               tlasSet;
+	VkPipelineLayout                              staticDlightRTPipelineLayout;
+	VkShaderModule                                sceneLMDlightRTFragModule;
+	VkBuffer                                      worldBlasBuffer;
+	VkDeviceMemory                                worldBlasMemory;
+	VkAccelerationStructureKHR                    worldBlas;
+	VkBuffer                                      tlasBuffer;
+	VkDeviceMemory                                tlasMemory;
+	VkAccelerationStructureKHR                    tlas;
 
 	qboolean initialized;
 	uint32_t currentImageIndex;
@@ -1629,13 +1652,18 @@ static qboolean VK_CreateLogicalDevice(void)
 	VkPhysicalDeviceFeatures         deviceFeatures;
 	VkPhysicalDeviceVulkan12Features features12;
 	VkDeviceCreateInfo               createInfo;
-	const char                       *deviceExtensions[8] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+	const char                       *deviceExtensions[16] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 	uint32_t                         deviceExtensionCount = 1;
 	qboolean                         hasDisplayTiming     = qfalse;
 	uint32_t                         availableExtCount = 0, i;
 	VkExtensionProperties            *availableExt;
 	qboolean                         hasDeviceFault  = qfalse;
 	qboolean                         hasMemoryBudget = qfalse;
+	qboolean                         hasAccelStruct  = qfalse;
+	qboolean                         hasRayQuery     = qfalse;
+	qboolean                         hasDeferredHostOps = qfalse;
+	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelFeatures;
+	VkPhysicalDeviceRayQueryFeaturesKHR              rqFeatures;
 #ifdef VK_EXT_full_screen_exclusive
 	qboolean hasFullscreenExclusive = qfalse;
 #endif
@@ -1750,6 +1778,18 @@ static qboolean VK_CreateLogicalDevice(void)
 					hasFullscreenExclusive = qtrue;
 				}
 #endif
+				else if (!strcmp(availableExt[i].extensionName, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME))
+				{
+					hasAccelStruct = qtrue;
+				}
+				else if (!strcmp(availableExt[i].extensionName, VK_KHR_RAY_QUERY_EXTENSION_NAME))
+				{
+					hasRayQuery = qtrue;
+				}
+				else if (!strcmp(availableExt[i].extensionName, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME))
+				{
+					hasDeferredHostOps = qtrue;
+				}
 			}
 		}
 		if (availableExt)
@@ -1814,6 +1854,75 @@ static qboolean VK_CreateLogicalDevice(void)
 	Com_Memset(&createInfo, 0, sizeof(createInfo));
 	createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
 	createInfo.pNext = vk.bindless ? &features12 : NULL;
+
+	// Optional hardware ray-traced shadows (VK_KHR_ray_query + VK_KHR_acceleration_structure)
+	vk.rtSupported    = qfalse;
+	vk.rtScratchAlign = 256;
+	Com_Memset(&accelFeatures, 0, sizeof(accelFeatures));
+	accelFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+	Com_Memset(&rqFeatures, 0, sizeof(rqFeatures));
+	rqFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
+	if (hasAccelStruct && hasRayQuery && hasDeferredHostOps && vk.instanceVersion >= VK_API_VERSION_1_2)
+	{
+		PFN_vkGetPhysicalDeviceFeatures2   getFeatures2   = (PFN_vkGetPhysicalDeviceFeatures2)vkGetInstanceProcAddr(vk.instance, "vkGetPhysicalDeviceFeatures2");
+		PFN_vkGetPhysicalDeviceProperties2 getProperties2 = (PFN_vkGetPhysicalDeviceProperties2)vkGetInstanceProcAddr(vk.instance, "vkGetPhysicalDeviceProperties2");
+		VkPhysicalDeviceProperties         props;
+
+		vkGetPhysicalDeviceProperties(vk.physicalDevice, &props);
+		if (getFeatures2 && getProperties2 && props.apiVersion >= VK_API_VERSION_1_2)
+		{
+			VkPhysicalDeviceVulkan12Features                   supported12;
+			VkPhysicalDeviceAccelerationStructureFeaturesKHR   supportedAS;
+			VkPhysicalDeviceRayQueryFeaturesKHR                supportedRQ;
+			VkPhysicalDeviceFeatures2                        features2;
+			VkPhysicalDeviceAccelerationStructurePropertiesKHR asProps;
+			VkPhysicalDeviceProperties2                      props2;
+
+			Com_Memset(&supported12, 0, sizeof(supported12));
+			supported12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+			Com_Memset(&supportedAS, 0, sizeof(supportedAS));
+			supportedAS.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+			supportedAS.pNext = &supported12;
+			Com_Memset(&supportedRQ, 0, sizeof(supportedRQ));
+			supportedRQ.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
+			supportedRQ.pNext = &supportedAS;
+			Com_Memset(&features2, 0, sizeof(features2));
+			features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+			features2.pNext = &supportedRQ;
+			getFeatures2(vk.physicalDevice, &features2);
+
+			Com_Memset(&asProps, 0, sizeof(asProps));
+			asProps.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR;
+			Com_Memset(&props2, 0, sizeof(props2));
+			props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+			props2.pNext = &asProps;
+			getProperties2(vk.physicalDevice, &props2);
+
+			if (supported12.bufferDeviceAddress && supportedAS.accelerationStructure && supportedRQ.rayQuery)
+			{
+				features12.bufferDeviceAddress          = VK_TRUE;
+				accelFeatures.accelerationStructure     = VK_TRUE;
+				rqFeatures.rayQuery                     = VK_TRUE;
+				accelFeatures.pNext                     = (void *)createInfo.pNext;
+				if (!vk.bindless)
+				{
+					features12.pNext            = (void *)createInfo.pNext;
+					accelFeatures.pNext         = &features12;
+				}
+				rqFeatures.pNext                        = &accelFeatures;
+				createInfo.pNext                        = &rqFeatures;
+				deviceExtensions[deviceExtensionCount++] = VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME;
+				deviceExtensions[deviceExtensionCount++] = VK_KHR_RAY_QUERY_EXTENSION_NAME;
+				deviceExtensions[deviceExtensionCount++] = VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME;
+				vk.rtSupported                          = qtrue;
+				vk.rtScratchAlign                       = asProps.minAccelerationStructureScratchOffsetAlignment;
+				if (vk.rtScratchAlign < 256)
+				{
+					vk.rtScratchAlign = 256;
+				}
+			}
+		}
+	}
 
 #ifdef VK_EXT_device_fault
 	// fault details after a lost device (VK_LogDeviceFault)
@@ -1901,6 +2010,22 @@ static qboolean VK_CreateLogicalDevice(void)
 	vk.pacing.getPastPresentationTiming = hasDisplayTiming ? (PFN_vkGetPastPresentationTimingGOOGLE)vkGetDeviceProcAddr(vk.device, "vkGetPastPresentationTimingGOOGLE") : NULL;
 	vk.pacing.getRefreshCycleDuration   = hasDisplayTiming ? (PFN_vkGetRefreshCycleDurationGOOGLE)vkGetDeviceProcAddr(vk.device, "vkGetRefreshCycleDurationGOOGLE") : NULL;
 	Ren_Developer("Vulkan: device fault reports %s\n", hasDeviceFault ? "on" : "off");
+
+	if (vk.rtSupported)
+	{
+		vk.getBufferDeviceAddress = (PFN_vkGetBufferDeviceAddress)vkGetDeviceProcAddr(vk.device, "vkGetBufferDeviceAddress");
+		vk.getASBuildSizes        = (PFN_vkGetAccelerationStructureBuildSizesKHR)vkGetDeviceProcAddr(vk.device, "vkGetAccelerationStructureBuildSizesKHR");
+		vk.createAS               = (PFN_vkCreateAccelerationStructureKHR)vkGetDeviceProcAddr(vk.device, "vkCreateAccelerationStructureKHR");
+		vk.destroyAS              = (PFN_vkDestroyAccelerationStructureKHR)vkGetDeviceProcAddr(vk.device, "vkDestroyAccelerationStructureKHR");
+		vk.cmdBuildAS             = (PFN_vkCmdBuildAccelerationStructuresKHR)vkGetDeviceProcAddr(vk.device, "vkCmdBuildAccelerationStructuresKHR");
+		vk.getASDeviceAddress     = (PFN_vkGetAccelerationStructureDeviceAddressKHR)vkGetDeviceProcAddr(vk.device, "vkGetAccelerationStructureDeviceAddressKHR");
+		if (!vk.getBufferDeviceAddress || !vk.getASBuildSizes || !vk.createAS ||
+		    !vk.destroyAS || !vk.cmdBuildAS || !vk.getASDeviceAddress)
+		{
+			vk.rtSupported = qfalse;
+		}
+	}
+	Ren_Print("Vulkan: hardware ray-traced shadows %s\n", vk.rtSupported ? "available" : "unavailable");
 
 	return qtrue;
 }
@@ -3289,6 +3414,7 @@ static qboolean VK_CreateBufferPreferred(VkDeviceSize size, VkBufferUsageFlags u
 	VkBufferCreateInfo               bufferInfo;
 	VkMemoryRequirements             memRequirements;
 	VkMemoryAllocateInfo             allocInfo;
+	VkMemoryAllocateFlagsInfo        allocFlags;
 
 	Com_Memset(&bufferInfo, 0, sizeof(bufferInfo));
 	bufferInfo.sType       = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -3306,6 +3432,13 @@ static qboolean VK_CreateBufferPreferred(VkDeviceSize size, VkBufferUsageFlags u
 	Com_Memset(&allocInfo, 0, sizeof(allocInfo));
 	allocInfo.sType          = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
 	allocInfo.allocationSize = memRequirements.size;
+	if (usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT)
+	{
+		Com_Memset(&allocFlags, 0, sizeof(allocFlags));
+		allocFlags.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
+		allocFlags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+		allocInfo.pNext  = &allocFlags;
+	}
 	if (!VK_TryFindMemoryType(memRequirements.memoryTypeBits, preferred, &allocInfo.memoryTypeIndex))
 	{
 		allocInfo.memoryTypeIndex = VK_FindMemoryType(memRequirements.memoryTypeBits, properties);
@@ -4379,6 +4512,322 @@ static void VK_DestroyStaticWorldBuffer(void)
 	vk.foliageNumInstances   = 0;
 }
 
+static VkDeviceAddress VK_GetBufferAddress(VkBuffer buffer)
+{
+	VkBufferDeviceAddressInfo info;
+
+	Com_Memset(&info, 0, sizeof(info));
+	info.sType  = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
+	info.buffer = buffer;
+	return vk.getBufferDeviceAddress(vk.device, &info);
+}
+
+static void VK_DestroyWorldRT(void)
+{
+	if (vk.tlas == VK_NULL_HANDLE && vk.worldBlas == VK_NULL_HANDLE &&
+	    vk.tlasBuffer == VK_NULL_HANDLE && vk.worldBlasBuffer == VK_NULL_HANDLE)
+	{
+		vk.rtReady = qfalse;
+		return;
+	}
+
+	VK_CheckDeviceLost(vkDeviceWaitIdle(vk.device), "vkDeviceWaitIdle");
+
+	if (vk.tlas != VK_NULL_HANDLE && vk.destroyAS)
+	{
+		vk.destroyAS(vk.device, vk.tlas, NULL);
+	}
+	if (vk.tlasBuffer != VK_NULL_HANDLE)
+	{
+		vkDestroyBuffer(vk.device, vk.tlasBuffer, NULL);
+	}
+	if (vk.tlasMemory != VK_NULL_HANDLE)
+	{
+		vkFreeMemory(vk.device, vk.tlasMemory, NULL);
+	}
+	if (vk.worldBlas != VK_NULL_HANDLE && vk.destroyAS)
+	{
+		vk.destroyAS(vk.device, vk.worldBlas, NULL);
+	}
+	if (vk.worldBlasBuffer != VK_NULL_HANDLE)
+	{
+		vkDestroyBuffer(vk.device, vk.worldBlasBuffer, NULL);
+	}
+	if (vk.worldBlasMemory != VK_NULL_HANDLE)
+	{
+		vkFreeMemory(vk.device, vk.worldBlasMemory, NULL);
+	}
+
+	vk.tlas            = VK_NULL_HANDLE;
+	vk.tlasBuffer      = VK_NULL_HANDLE;
+	vk.tlasMemory      = VK_NULL_HANDLE;
+	vk.worldBlas       = VK_NULL_HANDLE;
+	vk.worldBlasBuffer = VK_NULL_HANDLE;
+	vk.worldBlasMemory = VK_NULL_HANDLE;
+	vk.rtReady         = qfalse;
+}
+
+qboolean VK_RTSupported(void)
+{
+	return (vk.initialized && vk.rtSupported && vk.staticDlightRTPipelineLayout != VK_NULL_HANDLE) ? qtrue : qfalse;
+}
+
+qboolean VK_BuildWorldRT(const float *verts, int numVerts, const uint32_t *indices, int numIndices)
+{
+	VkBuffer                                  vertBuf = VK_NULL_HANDLE, idxBuf = VK_NULL_HANDLE;
+	VkBuffer                                  instBuf = VK_NULL_HANDLE, scratchBuf = VK_NULL_HANDLE;
+	VkDeviceMemory                            vertMem = VK_NULL_HANDLE, idxMem = VK_NULL_HANDLE;
+	VkDeviceMemory                            instMem = VK_NULL_HANDLE, scratchMem = VK_NULL_HANDLE;
+	void                                      *mapped = NULL;
+	VkAccelerationStructureGeometryKHR        blasGeom;
+	VkAccelerationStructureBuildGeometryInfoKHR blasBuildInfo;
+	VkAccelerationStructureBuildSizesInfoKHR  blasSizes;
+	VkAccelerationStructureCreateInfoKHR      asCreateInfo;
+	VkAccelerationStructureDeviceAddressInfoKHR asAddrInfo;
+	VkDeviceAddress                           blasAddr;
+	VkAccelerationStructureInstanceKHR        inst;
+	VkAccelerationStructureGeometryKHR        tlasGeom;
+	VkAccelerationStructureBuildGeometryInfoKHR tlasBuildInfo;
+	VkAccelerationStructureBuildSizesInfoKHR  tlasSizes;
+	VkDeviceSize                              scratchSize;
+	VkDeviceAddress                           scratchAddr;
+	VkCommandBuffer                           cmd;
+	VkAccelerationStructureBuildRangeInfoKHR  blasRange, tlasRange;
+	const VkAccelerationStructureBuildRangeInfoKHR *pBlasRange = &blasRange;
+	const VkAccelerationStructureBuildRangeInfoKHR *pTlasRange = &tlasRange;
+	VkMemoryBarrier                           barrier;
+	VkWriteDescriptorSetAccelerationStructureKHR writeAS;
+	VkWriteDescriptorSet                      writeSet;
+	uint32_t                                  primCount;
+	qboolean                                  ok = qfalse;
+
+	VK_DestroyWorldRT();
+
+	if (!VK_RTSupported() || !verts || !indices || numVerts <= 0 || numIndices < 3)
+	{
+		return qfalse;
+	}
+
+	primCount = (uint32_t)(numIndices / 3);
+
+	if (!VK_CreateBuffer((VkDeviceSize)numVerts * 3 * sizeof(float),
+	                     VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR,
+	                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+	                     &vertBuf, &vertMem) ||
+	    !VK_CheckResult(vkMapMemory(vk.device, vertMem, 0, VK_WHOLE_SIZE, 0, &mapped), "vkMapMemory(RT verts)"))
+	{
+		goto cleanup;
+	}
+	Com_Memcpy(mapped, verts, (size_t)numVerts * 3 * sizeof(float));
+	vkUnmapMemory(vk.device, vertMem);
+	mapped = NULL;
+
+	if (!VK_CreateBuffer((VkDeviceSize)numIndices * sizeof(uint32_t),
+	                     VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR,
+	                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+	                     &idxBuf, &idxMem) ||
+	    !VK_CheckResult(vkMapMemory(vk.device, idxMem, 0, VK_WHOLE_SIZE, 0, &mapped), "vkMapMemory(RT indices)"))
+	{
+		goto cleanup;
+	}
+	Com_Memcpy(mapped, indices, (size_t)numIndices * sizeof(uint32_t));
+	vkUnmapMemory(vk.device, idxMem);
+	mapped = NULL;
+
+	// Query and allocate BLAS
+	Com_Memset(&blasGeom, 0, sizeof(blasGeom));
+	blasGeom.sType                                       = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+	blasGeom.geometryType                                = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
+	blasGeom.flags                                       = VK_GEOMETRY_OPAQUE_BIT_KHR;
+	blasGeom.geometry.triangles.sType                    = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
+	blasGeom.geometry.triangles.vertexFormat             = VK_FORMAT_R32G32B32_SFLOAT;
+	blasGeom.geometry.triangles.vertexData.deviceAddress = VK_GetBufferAddress(vertBuf);
+	blasGeom.geometry.triangles.vertexStride             = 3 * sizeof(float);
+	blasGeom.geometry.triangles.maxVertex                = (uint32_t)(numVerts - 1);
+	blasGeom.geometry.triangles.indexType                = VK_INDEX_TYPE_UINT32;
+	blasGeom.geometry.triangles.indexData.deviceAddress  = VK_GetBufferAddress(idxBuf);
+
+	Com_Memset(&blasBuildInfo, 0, sizeof(blasBuildInfo));
+	blasBuildInfo.sType         = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
+	blasBuildInfo.type          = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+	blasBuildInfo.flags         = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
+	blasBuildInfo.mode          = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+	blasBuildInfo.geometryCount = 1;
+	blasBuildInfo.pGeometries   = &blasGeom;
+
+	Com_Memset(&blasSizes, 0, sizeof(blasSizes));
+	blasSizes.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
+	vk.getASBuildSizes(vk.device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &blasBuildInfo, &primCount, &blasSizes);
+
+	if (!VK_CreateBuffer(blasSizes.accelerationStructureSize,
+	                     VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+	                     VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+	                     &vk.worldBlasBuffer, &vk.worldBlasMemory))
+	{
+		goto cleanup;
+	}
+
+	Com_Memset(&asCreateInfo, 0, sizeof(asCreateInfo));
+	asCreateInfo.sType  = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
+	asCreateInfo.buffer = vk.worldBlasBuffer;
+	asCreateInfo.size   = blasSizes.accelerationStructureSize;
+	asCreateInfo.type   = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+	if (!VK_CheckResult(vk.createAS(vk.device, &asCreateInfo, NULL, &vk.worldBlas), "vkCreateAccelerationStructureKHR(BLAS)"))
+	{
+		goto cleanup;
+	}
+
+	Com_Memset(&asAddrInfo, 0, sizeof(asAddrInfo));
+	asAddrInfo.sType                 = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
+	asAddrInfo.accelerationStructure = vk.worldBlas;
+	blasAddr                         = vk.getASDeviceAddress(vk.device, &asAddrInfo);
+
+	// Instance buffer (1 identity instance referencing worldBlas)
+	Com_Memset(&inst, 0, sizeof(inst));
+	inst.transform.matrix[0][0]                = 1.0f;
+	inst.transform.matrix[1][1]                = 1.0f;
+	inst.transform.matrix[2][2]                = 1.0f;
+	inst.mask                                  = 0xFF;
+	inst.flags                                 = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
+	inst.accelerationStructureReference        = blasAddr;
+
+	if (!VK_CreateBuffer(sizeof(inst),
+	                     VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR,
+	                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+	                     &instBuf, &instMem) ||
+	    !VK_CheckResult(vkMapMemory(vk.device, instMem, 0, VK_WHOLE_SIZE, 0, &mapped), "vkMapMemory(RT instance)"))
+	{
+		goto cleanup;
+	}
+	Com_Memcpy(mapped, &inst, sizeof(inst));
+	vkUnmapMemory(vk.device, instMem);
+	mapped = NULL;
+
+	// Query and allocate TLAS
+	Com_Memset(&tlasGeom, 0, sizeof(tlasGeom));
+	tlasGeom.sType                                 = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+	tlasGeom.geometryType                          = VK_GEOMETRY_TYPE_INSTANCES_KHR;
+	tlasGeom.flags                                 = VK_GEOMETRY_OPAQUE_BIT_KHR;
+	tlasGeom.geometry.instances.sType              = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
+	tlasGeom.geometry.instances.arrayOfPointers    = VK_FALSE;
+	tlasGeom.geometry.instances.data.deviceAddress = VK_GetBufferAddress(instBuf);
+
+	Com_Memset(&tlasBuildInfo, 0, sizeof(tlasBuildInfo));
+	tlasBuildInfo.sType         = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
+	tlasBuildInfo.type          = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
+	tlasBuildInfo.flags         = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
+	tlasBuildInfo.mode          = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+	tlasBuildInfo.geometryCount = 1;
+	tlasBuildInfo.pGeometries   = &tlasGeom;
+
+	{
+		uint32_t instCount = 1;
+		Com_Memset(&tlasSizes, 0, sizeof(tlasSizes));
+		tlasSizes.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
+		vk.getASBuildSizes(vk.device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &tlasBuildInfo, &instCount, &tlasSizes);
+	}
+
+	if (!VK_CreateBuffer(tlasSizes.accelerationStructureSize,
+	                     VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+	                     VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+	                     &vk.tlasBuffer, &vk.tlasMemory))
+	{
+		goto cleanup;
+	}
+
+	Com_Memset(&asCreateInfo, 0, sizeof(asCreateInfo));
+	asCreateInfo.sType  = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
+	asCreateInfo.buffer = vk.tlasBuffer;
+	asCreateInfo.size   = tlasSizes.accelerationStructureSize;
+	asCreateInfo.type   = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
+	if (!VK_CheckResult(vk.createAS(vk.device, &asCreateInfo, NULL, &vk.tlas), "vkCreateAccelerationStructureKHR(TLAS)"))
+	{
+		goto cleanup;
+	}
+
+	scratchSize = (blasSizes.buildScratchSize > tlasSizes.buildScratchSize) ? blasSizes.buildScratchSize : tlasSizes.buildScratchSize;
+	if (!VK_CreateBuffer(scratchSize + vk.rtScratchAlign,
+	                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+	                     VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+	                     &scratchBuf, &scratchMem))
+	{
+		goto cleanup;
+	}
+
+	scratchAddr = VK_GetBufferAddress(scratchBuf);
+	scratchAddr = (scratchAddr + (VkDeviceAddress)vk.rtScratchAlign - 1) & ~((VkDeviceAddress)vk.rtScratchAlign - 1);
+
+	blasBuildInfo.dstAccelerationStructure  = vk.worldBlas;
+	blasBuildInfo.scratchData.deviceAddress = scratchAddr;
+	tlasBuildInfo.dstAccelerationStructure  = vk.tlas;
+	tlasBuildInfo.scratchData.deviceAddress = scratchAddr;
+
+	Com_Memset(&blasRange, 0, sizeof(blasRange));
+	blasRange.primitiveCount = primCount;
+	Com_Memset(&tlasRange, 0, sizeof(tlasRange));
+	tlasRange.primitiveCount = 1;
+
+	cmd = VK_BeginOneShotCommands();
+	if (cmd == VK_NULL_HANDLE)
+	{
+		goto cleanup;
+	}
+
+	vk.cmdBuildAS(cmd, 1, &blasBuildInfo, &pBlasRange);
+
+	Com_Memset(&barrier, 0, sizeof(barrier));
+	barrier.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+	barrier.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+	barrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+	vkCmdPipelineBarrier(cmd,
+	                     VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+	                     VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+	                     0, 1, &barrier, 0, NULL, 0, NULL);
+
+	vk.cmdBuildAS(cmd, 1, &tlasBuildInfo, &pTlasRange);
+
+	barrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
+	vkCmdPipelineBarrier(cmd,
+	                     VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+	                     VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+	                     0, 1, &barrier, 0, NULL, 0, NULL);
+
+	VK_EndOneShotCommands(cmd);
+
+	Com_Memset(&writeAS, 0, sizeof(writeAS));
+	writeAS.sType                      = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR;
+	writeAS.accelerationStructureCount = 1;
+	writeAS.pAccelerationStructures    = &vk.tlas;
+
+	Com_Memset(&writeSet, 0, sizeof(writeSet));
+	writeSet.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+	writeSet.pNext           = &writeAS;
+	writeSet.dstSet          = vk.tlasSet;
+	writeSet.dstBinding      = 0;
+	writeSet.descriptorCount = 1;
+	writeSet.descriptorType  = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+	vkUpdateDescriptorSets(vk.device, 1, &writeSet, 0, NULL);
+
+	vk.rtReady = qtrue;
+	ok         = qtrue;
+	Ren_Print("Vulkan: built RT world BLAS/TLAS (%d verts, %u tris)\n", numVerts, primCount);
+
+cleanup:
+	if (scratchBuf != VK_NULL_HANDLE) vkDestroyBuffer(vk.device, scratchBuf, NULL);
+	if (scratchMem != VK_NULL_HANDLE) vkFreeMemory(vk.device, scratchMem, NULL);
+	if (instBuf != VK_NULL_HANDLE) vkDestroyBuffer(vk.device, instBuf, NULL);
+	if (instMem != VK_NULL_HANDLE) vkFreeMemory(vk.device, instMem, NULL);
+	if (idxBuf != VK_NULL_HANDLE) vkDestroyBuffer(vk.device, idxBuf, NULL);
+	if (idxMem != VK_NULL_HANDLE) vkFreeMemory(vk.device, idxMem, NULL);
+	if (vertBuf != VK_NULL_HANDLE) vkDestroyBuffer(vk.device, vertBuf, NULL);
+	if (vertMem != VK_NULL_HANDLE) vkFreeMemory(vk.device, vertMem, NULL);
+	if (!ok)
+	{
+		VK_DestroyWorldRT();
+	}
+	return ok;
+}
+
 /**
  * @brief Replaces the static world vertex buffer with one for numVertexes
  * vertices, filled with VK_WriteStaticWorldVertices(). Host-visible and
@@ -4403,7 +4852,24 @@ qboolean VK_CreateStaticWorldBuffer(int numVertexes)
 	                     &vk.staticWorldBuffer, &vk.staticWorldMemory) ||
 	    !VK_CheckResult(vkMapMemory(vk.device, vk.staticWorldMemory, 0, VK_WHOLE_SIZE, 0, &vk.staticWorldMapped), "vkMapMemory(static world)"))
 	{
+		VK_DestroyWorldRT();
 		VK_DestroyStaticWorldBuffer();
+		if (vk.staticDlightRTPipelineLayout != VK_NULL_HANDLE)
+		{
+			vkDestroyPipelineLayout(vk.device, vk.staticDlightRTPipelineLayout, NULL);
+		}
+		if (vk.sceneLMDlightRTFragModule != VK_NULL_HANDLE)
+		{
+			vkDestroyShaderModule(vk.device, vk.sceneLMDlightRTFragModule, NULL);
+		}
+		if (vk.tlasDescriptorPool != VK_NULL_HANDLE)
+		{
+			vkDestroyDescriptorPool(vk.device, vk.tlasDescriptorPool, NULL);
+		}
+		if (vk.tlasSetLayout != VK_NULL_HANDLE)
+		{
+			vkDestroyDescriptorSetLayout(vk.device, vk.tlasSetLayout, NULL);
+		}
 		return qfalse;
 	}
 
@@ -5149,6 +5615,68 @@ static qboolean VK_CreateScenePipelineLayouts(void)
 				return qfalse;
 			}
 		}
+
+		// Optional RT dlight pipeline layout: set 0 base, 1 lightmap, 2 dlights, 3 uTlas
+		if (vk.rtSupported)
+		{
+			VkDescriptorSetLayoutBinding    tlasBinding;
+			VkDescriptorSetLayoutCreateInfo tlasSetInfo;
+			VkDescriptorPoolSize            tlasPoolSize;
+			VkDescriptorPoolCreateInfo      tlasPoolInfo;
+			VkDescriptorSetAllocateInfo     tlasAllocInfo;
+			VkDescriptorSetLayout           fourSetLayouts[4];
+
+			vk.sceneLMDlightRTFragModule = VK_CreateShaderModule("tr3d_lm_dlight_rt.frag");
+
+			Com_Memset(&tlasBinding, 0, sizeof(tlasBinding));
+			tlasBinding.binding         = 0;
+			tlasBinding.descriptorType  = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+			tlasBinding.descriptorCount = 1;
+			tlasBinding.stageFlags      = VK_SHADER_STAGE_FRAGMENT_BIT;
+
+			Com_Memset(&tlasSetInfo, 0, sizeof(tlasSetInfo));
+			tlasSetInfo.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+			tlasSetInfo.bindingCount = 1;
+			tlasSetInfo.pBindings    = &tlasBinding;
+
+			Com_Memset(&tlasPoolSize, 0, sizeof(tlasPoolSize));
+			tlasPoolSize.type            = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+			tlasPoolSize.descriptorCount = 1;
+
+			Com_Memset(&tlasPoolInfo, 0, sizeof(tlasPoolInfo));
+			tlasPoolInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+			tlasPoolInfo.maxSets       = 1;
+			tlasPoolInfo.poolSizeCount = 1;
+			tlasPoolInfo.pPoolSizes    = &tlasPoolSize;
+
+			if (vk.sceneLMDlightRTFragModule == VK_NULL_HANDLE ||
+			    !VK_CheckResult(vkCreateDescriptorSetLayout(vk.device, &tlasSetInfo, NULL, &vk.tlasSetLayout), "vkCreateDescriptorSetLayout(TLAS)") ||
+			    !VK_CheckResult(vkCreateDescriptorPool(vk.device, &tlasPoolInfo, NULL, &vk.tlasDescriptorPool), "vkCreateDescriptorPool(TLAS)"))
+			{
+				vk.rtSupported = qfalse;
+			}
+			else
+			{
+				Com_Memset(&tlasAllocInfo, 0, sizeof(tlasAllocInfo));
+				tlasAllocInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+				tlasAllocInfo.descriptorPool     = vk.tlasDescriptorPool;
+				tlasAllocInfo.descriptorSetCount = 1;
+				tlasAllocInfo.pSetLayouts        = &vk.tlasSetLayout;
+
+				fourSetLayouts[0] = vk.uiDescriptorSetLayout;
+				fourSetLayouts[1] = vk.uiDescriptorSetLayout;
+				fourSetLayouts[2] = vk.boneSetLayout;
+				fourSetLayouts[3] = vk.tlasSetLayout;
+				layoutInfo.setLayoutCount = 4;
+				layoutInfo.pSetLayouts    = fourSetLayouts;
+
+				if (!VK_CheckResult(vkAllocateDescriptorSets(vk.device, &tlasAllocInfo, &vk.tlasSet), "vkAllocateDescriptorSets(TLAS)") ||
+				    !VK_CheckResult(vkCreatePipelineLayout(vk.device, &layoutInfo, NULL, &vk.staticDlightRTPipelineLayout), "vkCreatePipelineLayout(static dlight RT)"))
+				{
+					vk.rtSupported = qfalse;
+				}
+			}
+		}
 	}
 
 	return qtrue;
@@ -5200,7 +5728,7 @@ static VkPipeline VK_CreateScenePipelineVariant(unsigned long stateBits, int cul
 	{
 		stages[0].module = vk.sceneMD3VertModule;
 	}
-	else if (vertexSource == VK_VERTS_STATIC_DLIGHT)
+	else if (vertexSource == VK_VERTS_STATIC_DLIGHT || vertexSource == VK_VERTS_STATIC_DLIGHT_RT)
 	{
 		stages[0].module = vk.sceneLMStaticDlightVertModule;
 	}
@@ -5240,6 +5768,7 @@ static VkPipeline VK_CreateScenePipelineVariant(unsigned long stateBits, int cul
 	stages[1].sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
 	stages[1].stage  = VK_SHADER_STAGE_FRAGMENT_BIT;
 	stages[1].module = (vertexSource == VK_VERTS_SOFT) ? ((vk.sampleCount != VK_SAMPLE_COUNT_1_BIT) ? vk.sceneSoftMSFragModule : vk.sceneSoftFragModule) :
+	                   (vertexSource == VK_VERTS_STATIC_DLIGHT_RT) ? vk.sceneLMDlightRTFragModule :
 	                   (vertexSource == VK_VERTS_STATIC_DLIGHT) ? vk.sceneLMDlightFragModule :
 	                   (vertexSource == VK_VERTS_TWOSTAGE) ? vk.scene2StageFragModule :
 	                   (vertexSource == VK_VERTS_STATIC_BL || vertexSource == VK_VERTS_STATIC_LIGHTMAP_BL) ?
@@ -5585,6 +6114,7 @@ static VkPipeline VK_CreateScenePipelineVariant(unsigned long stateBits, int cul
 	pipelineInfo.layout              = (vertexSource == VK_VERTS_SKIN || vertexSource == VK_VERTS_MD3 ||
 	                                    vertexSource == VK_VERTS_FOLIAGE || vertexSource == VK_VERTS_FOLIAGE_FOG) ? vk.skinPipelineLayout :
 	                                   (vertexSource == VK_VERTS_MD3_BL || vertexSource == VK_VERTS_SKIN_BL) ? vk.sceneMD3BLPipelineLayout :
+	                                   (vertexSource == VK_VERTS_STATIC_DLIGHT_RT) ? vk.staticDlightRTPipelineLayout :
 	                                   (vertexSource == VK_VERTS_STATIC_DLIGHT) ? vk.staticDlightPipelineLayout :
 	                                   (vertexSource == VK_VERTS_SOFT) ? vk.sceneLMPipelineLayout :
 	                                   (vertexSource == VK_VERTS_STATIC_BL || vertexSource == VK_VERTS_STATIC_LIGHTMAP_BL ||
@@ -6941,7 +7471,24 @@ void VK_Shutdown(void)
 			vkDestroyDescriptorSetLayout(vk.device, vk.boneSetLayout, NULL);
 		}
 
+		VK_DestroyWorldRT();
 		VK_DestroyStaticWorldBuffer();
+		if (vk.staticDlightRTPipelineLayout != VK_NULL_HANDLE)
+		{
+			vkDestroyPipelineLayout(vk.device, vk.staticDlightRTPipelineLayout, NULL);
+		}
+		if (vk.sceneLMDlightRTFragModule != VK_NULL_HANDLE)
+		{
+			vkDestroyShaderModule(vk.device, vk.sceneLMDlightRTFragModule, NULL);
+		}
+		if (vk.tlasDescriptorPool != VK_NULL_HANDLE)
+		{
+			vkDestroyDescriptorPool(vk.device, vk.tlasDescriptorPool, NULL);
+		}
+		if (vk.tlasSetLayout != VK_NULL_HANDLE)
+		{
+			vkDestroyDescriptorSetLayout(vk.device, vk.tlasSetLayout, NULL);
+		}
 		VK_DestroyWorldCull();
 		if (vk.cullPipeline != VK_NULL_HANDLE)
 		{
@@ -9755,10 +10302,14 @@ static void VK_Draw3DStatic(shaderCommands_t *input, int numIndexes, VkDescripto
 			return;
 		}
 
+		qboolean useRT = (vk.rtReady && r_rtShadows && r_rtShadows->integer > 0 &&
+		                  r_dlightMode && r_dlightMode->integer > 0 &&
+		                  backEnd.currentEntity == &tr.worldEntity) ? qtrue : qfalse;
+
 		dst[0] = (float)count;
 		dst[1] = (r_dynamicLight->integer == 2) ? 2.0f : 1.0f;
 		dst[2] = (r_dlightMode && r_dlightMode->integer) ? 1.0f : 0.0f;
-		dst[3] = 0.0f;
+		dst[3] = useRT ? (float)r_rtShadows->integer : 0.0f;
 		dst   += 4;
 		for (l = 0; l < backEnd.refdef.num_dlights; l++)
 		{
@@ -9782,15 +10333,16 @@ static void VK_Draw3DStatic(shaderCommands_t *input, int numIndexes, VkDescripto
 			dst   += 12;
 		}
 
-		vertexSource = VK_VERTS_STATIC_DLIGHT;
-		layout       = vk.staticDlightPipelineLayout;
+		vertexSource = useRT ? VK_VERTS_STATIC_DLIGHT_RT : VK_VERTS_STATIC_DLIGHT;
+		layout       = useRT ? vk.staticDlightRTPipelineLayout : vk.staticDlightPipelineLayout;
 	}
 
 	VK_FillScenePushConstants(pushConstants, stateBits, lightmapped ? VK_MultitextureEnvMode(input) : 0.0f);
 	VK_StaticStageColor(input->vkStage, pushConstants + 48, pushConstants + 52);
 
 	// GPU-culled group: merge into a multi-draw (bindless textures)
-	if (input->vkIndirect && vk.cullMaxBatchDraws && r_vkWorldBatch->integer && vertexSource != VK_VERTS_STATIC_DLIGHT)
+	if (input->vkIndirect && vk.cullMaxBatchDraws && r_vkWorldBatch->integer &&
+	    vertexSource != VK_VERTS_STATIC_DLIGHT && vertexSource != VK_VERTS_STATIC_DLIGHT_RT)
 	{
 		pipeline = VK_GetScenePipelineEx(stateBits, VK_MirrorCullType(cullType), lightmapped, VK_ShaderPolygonOffset(input), VK_SPECIAL_NONE,
 		                                 (vertexSource == VK_VERTS_STATIC_LIGHTMAP) ? VK_VERTS_STATIC_LIGHTMAP_BL : VK_VERTS_STATIC_BL);
@@ -9809,7 +10361,19 @@ static void VK_Draw3DStatic(shaderCommands_t *input, int numIndexes, VkDescripto
 	VK_BindPipelineCached(pipeline);
 	VK_PushConstantsCached(layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, pushConstants, sizeof(pushConstants));
 
-	if (vertexSource == VK_VERTS_STATIC_DLIGHT)
+	if (vertexSource == VK_VERTS_STATIC_DLIGHT_RT)
+	{
+		VkDescriptorSet dlSets[4];
+
+		dlSets[0] = sets[0];
+		dlSets[1] = sets[1];
+		dlSets[2] = vk.boneSet;
+		dlSets[3] = vk.tlasSet;
+		vkCmdBindDescriptorSets(vk.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 4, dlSets, 1, &dlightOffset);
+		vk.boundSetLayout = VK_NULL_HANDLE;
+		vk.boundSetCount  = 0;
+	}
+	else if (vertexSource == VK_VERTS_STATIC_DLIGHT)
 	{
 		VkDescriptorSet dlSets[3];
 
