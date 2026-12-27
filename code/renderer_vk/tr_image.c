@@ -970,7 +970,7 @@ void R_LoadImage(const char *name, byte **pic, int *width, int *height)
 		for (i = 0; i < (int)ARRAY_LEN(loaders); i++)
 		{
 			altName = va("%s.%s", localName, loaders[i].ext);
-			if (ri.FS_FileExists(altName))
+			if (ri.FS_ReadFile(altName, NULL) > 0)
 			{
 				loaders[i].load(altName, pic, width, height);
 				if (*pic)
@@ -1678,7 +1678,7 @@ qhandle_t RE_RegisterSkin(const char *name)
 
 	// load and parse the skin file
 	text.v = NULL;
-	if (ri.FS_FileExists(name))
+	if (ri.FS_ReadFile(name, NULL) > 0)
 	{
 		ri.FS_ReadFile(name, &text.v);
 	}
