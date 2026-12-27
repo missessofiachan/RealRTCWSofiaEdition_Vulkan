@@ -2,6 +2,10 @@
 
 ## Vulkan Renderer
 
+- [ ] **ET SP / Wolf:ET `.shadow` Model Decal Shaders (Opel Blitz / Tanks):**
+  - Root cause: `R_LoadModelShadow()` (`code/renderer_vk/tr_model.c:94`) reads Wolf:ET `.shadow` files (for example `models/mapobjects/blitz_sd/blitzbody.shadow` -> `models/mapobjects/tanks_sd/shadow_tank`), which OpenGL1 ignores. In ET SP, `models/mapobjects/tanks_sd/shadow_tank.jpg` exists (black corners, bright center intended for `blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR`) with no `.shader` script, so `R_FindShader(..., LIGHTMAP_NONE)` synthesizes an opaque `CGEN_LIGHTING_DIFFUSE` shader with no `polygonOffset` and no `blendFunc`, rendering pure black z-fighting triangles under the truck.
+  - Planned fix: in `R_LoadModelShadow()` / `tr_shader.c`, synthesize a `polygonOffset` + `blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR` + `rgbGen identity` decal shader when a `.shadow` references a raw image without a shader script, or skip `.shadow` projection when the resolved shader is an opaque auto-generated shader.
+
 - [ ] **Hybrid Hardware Ray-Traced Shadows (`r_rtShadows` Phase 2):**
   - Phase 1 static BSP world BLAS/TLAS (`VK_KHR_ray_query` + `VK_KHR_acceleration_structure`) is implemented behind `r_rtShadows` (off by default).
   - Phase 2: append per-frame dynamic `MDS` NPCs, `MD3`/`MDC` props, and moving doors (`bmodels[1..]`) into a 2-mask TLAS (`mask 0x02`) and add sun/directional shadows across all static world surfaces so characters and props cast grounded shadows on every map.

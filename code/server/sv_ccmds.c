@@ -524,7 +524,7 @@ void    SV_LoadGame_f( void ) {
 	}
 
 	// refuse lastcheckpoint until this level has actually saved one, else it's stale from another map
-	if ( !Q_stricmp( filename, "lastcheckpoint" ) && !Cvar_VariableIntegerValue( "g_checkpointReady" ) ) {
+	if ( com_sv_running->integer && !Q_stricmp( filename, "lastcheckpoint" ) && !Cvar_VariableIntegerValue( "g_checkpointReady" ) ) {
 		Com_Printf( "No checkpoint reached yet on this level.\n" );
 		return;
 	}
@@ -576,27 +576,27 @@ void    SV_LoadGame_f( void ) {
 
 	Hunk_FreeTempMemory( buffer );
 
-    if ( Cvar_VariableValue( "g_gametype" ) == GT_SINGLE_PLAYER ) {
-	// otherwise, do a slow load
-	if ( Cvar_VariableIntegerValue( "sv_cheats" ) ) {
-		Cbuf_ExecuteText( EXEC_APPEND, va( "spdevmap %s", filename ) );
-	} else {    // no cheats
-		Cbuf_ExecuteText( EXEC_APPEND, va( "spmap %s", filename ) );
-	}
-	} else if ( Cvar_VariableValue( "g_gametype" ) == GT_GOTHIC ) {
-			// otherwise, do a slow load
-	if ( Cvar_VariableIntegerValue( "sv_cheats" ) ) {
-		Cbuf_ExecuteText( EXEC_APPEND, va( "gtdevmap %s", filename ) );
-	} else {    // no cheats
-		Cbuf_ExecuteText( EXEC_APPEND, va( "gtmap %s", filename ) );
-	}
+	if ( Cvar_VariableValue( "g_gametype" ) == GT_GOTHIC ) {
+		// otherwise, do a slow load
+		if ( Cvar_VariableIntegerValue( "sv_cheats" ) ) {
+			Cbuf_ExecuteText( EXEC_APPEND, va( "gtdevmap %s", filename ) );
+		} else {    // no cheats
+			Cbuf_ExecuteText( EXEC_APPEND, va( "gtmap %s", filename ) );
+		}
 	} else if ( Cvar_VariableValue( "g_gametype" ) == GT_SURVIVAL ) {
-			// otherwise, do a slow load
-	if ( Cvar_VariableIntegerValue( "sv_cheats" ) ) {
-		Cbuf_ExecuteText( EXEC_APPEND, va( "svdevmap %s", filename ) );
-	} else {    // no cheats
-		Cbuf_ExecuteText( EXEC_APPEND, va( "svmap %s", filename ) );
-	}
+		// otherwise, do a slow load
+		if ( Cvar_VariableIntegerValue( "sv_cheats" ) ) {
+			Cbuf_ExecuteText( EXEC_APPEND, va( "svdevmap %s", filename ) );
+		} else {    // no cheats
+			Cbuf_ExecuteText( EXEC_APPEND, va( "svmap %s", filename ) );
+		}
+	} else {
+		// GT_SINGLE_PLAYER, GT_NONE (0 on startup/mod switch), or fallback
+		if ( Cvar_VariableIntegerValue( "sv_cheats" ) ) {
+			Cbuf_ExecuteText( EXEC_APPEND, va( "spdevmap %s", filename ) );
+		} else {    // no cheats
+			Cbuf_ExecuteText( EXEC_APPEND, va( "spmap %s", filename ) );
+		}
 	}
 }
 
