@@ -101,6 +101,7 @@ extern cvar_t *r_dynamicLight;
 extern cvar_t *r_extCompressedTextures;
 extern cvar_t *r_ext_multisample;
 extern cvar_t *r_extTextureFilterAnisotropic;
+extern cvar_t *r_extMaxAnisotropy;
 extern cvar_t *r_facePlaneCull;
 extern cvar_t *r_fastSky;
 extern cvar_t *r_finish;

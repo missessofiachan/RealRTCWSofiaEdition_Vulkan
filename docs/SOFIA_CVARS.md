@@ -130,7 +130,7 @@ This file lists **only** the live CVars active on the `vulkan-restart` branch.
 | :--- | :---: | :--- | :--- |
 | `cl_renderer` | `"vulkan"` | `"vulkan"` / `"opengl1"` | Active renderer backend (`vid_restart` to switch; falls back to `"opengl1"` if Vulkan fails to load). |
 | `r_softParticles` | `1` | `0` / `1` | Depth-faded soft particles for smoke, fire, and explosions in Vulkan (`tr3d_soft*.frag`). |
-| `r_ext_multisample` | `4` | `0`, `2`, `4`, `8` | Hardware MSAA sample count on Vulkan scene target (`CVAR_ARCHIVE \| CVAR_LATCH`). |
+| `r_ext_multisample` | `0` | `0`, `2`, `4`, `8` | Hardware MSAA sample count on Vulkan scene target (`CVAR_ARCHIVE \| CVAR_LATCH`; controlled by Graphics menu). |
 | `r_scale` | `1` | `0.2` – `4.0` | Vulkan internal 3D render resolution scale factor (`CVAR_ARCHIVE \| CVAR_LATCH`). |
 | `r_vkSharpen` | `0.25` | `0.0` – `1.0` | Contrast Adaptive Sharpening (CAS) strength in the Vulkan gamma pass (`CVAR_ARCHIVE`). |
 | `r_vkPipelineCache` | `1` | `0` / `1` / `2` | Disk pipeline cache (`vkpipelines.bin` + `vkpipelinekeys.bin`) to eliminate mid-frame shader/pipeline hitches. |

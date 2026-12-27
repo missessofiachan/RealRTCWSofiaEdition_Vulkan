@@ -84,6 +84,7 @@ cvar_t *r_extMultitexture;
 cvar_t *r_extTextureEnvAdd;
 
 cvar_t *r_extTextureFilterAnisotropic;
+cvar_t *r_extMaxAnisotropy;
 
 
 cvar_t *r_textureBits;
@@ -182,6 +183,7 @@ cvar_t *r_dynamicLight;
 cvar_t *r_extCompressedTextures;
 cvar_t *r_ext_multisample;
 cvar_t *r_extTextureFilterAnisotropic;
+cvar_t *r_extMaxAnisotropy;
 cvar_t *r_facePlaneCull;
 cvar_t *r_fastSky;
 cvar_t *r_finish;
@@ -434,8 +436,9 @@ void R_Register(void)
 	r_drawWorld                 = ri.Cvar_Get("r_drawworld", "1", CVAR_CHEAT);
 	r_dynamicLight              = ri.Cvar_Get("r_dynamiclight", "1", CVAR_ARCHIVE);
 	r_extCompressedTextures     = ri.Cvar_Get("r_ext_compressed_textures", "0", CVAR_ARCHIVE | CVAR_LATCH);
-	r_ext_multisample           = ri.Cvar_Get("r_ext_multisample", "4", CVAR_ARCHIVE | CVAR_LATCH);
+	r_ext_multisample           = ri.Cvar_Get("r_ext_multisample", "0", CVAR_ARCHIVE | CVAR_LATCH);
 	r_extTextureFilterAnisotropic = ri.Cvar_Get("r_ext_texture_filter_anisotropic", "0", CVAR_ARCHIVE | CVAR_LATCH);
+	r_extMaxAnisotropy          = ri.Cvar_Get("r_ext_max_anisotropy", "2", CVAR_ARCHIVE | CVAR_LATCH);
 	r_facePlaneCull             = ri.Cvar_Get("r_facePlaneCull", "1", 0);
 	r_fastSky                   = ri.Cvar_Get("r_fastsky", "0", CVAR_ARCHIVE);
 	r_finish                    = ri.Cvar_Get("r_finish", "0", CVAR_ARCHIVE);

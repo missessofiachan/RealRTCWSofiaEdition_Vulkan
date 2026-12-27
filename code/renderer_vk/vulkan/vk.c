@@ -3252,10 +3252,16 @@ static VkSampler VK_CreateMipSampler(VkSamplerAddressMode addressMode)
 
 	// renderer1 sets the anisotropy on every mipmapped texture, whatever the min
 	// filter: with GL_LINEAR / GL_NEAREST the driver filters level 0 anisotropically
-	if (vk.maxSamplerAnisotropy > 1.0f && r_extTextureFilterAnisotropic->value > 1.0f)
+	if (vk.maxSamplerAnisotropy > 1.0f && r_extTextureFilterAnisotropic->integer > 0)
 	{
-		samplerInfo.anisotropyEnable = VK_TRUE;
-		samplerInfo.maxAnisotropy    = Com_Clamp(1.0f, vk.maxSamplerAnisotropy, r_extTextureFilterAnisotropic->value);
+		float requested = (r_extTextureFilterAnisotropic->value > 1.0f)
+		                  ? r_extTextureFilterAnisotropic->value
+		                  : (r_extMaxAnisotropy ? r_extMaxAnisotropy->value : 1.0f);
+		if (requested > 1.0f)
+		{
+			samplerInfo.anisotropyEnable = VK_TRUE;
+			samplerInfo.maxAnisotropy    = Com_Clamp(1.0f, vk.maxSamplerAnisotropy, requested);
+		}
 	}
 
 	if (!VK_CheckResult(vkCreateSampler(vk.device, &samplerInfo, NULL, &sampler), "vkCreateSampler(mip)"))

@@ -676,7 +676,17 @@ void GfxInfo_f(void)
 	Ren_Print("texturemode: %s\n", r_textureMode->string);
 	Ren_Print("picmip: %d\n", r_picMip->integer);
 	Ren_Print("MSAA: %dx (r_ext_multisample %d)\n", VK_GetSampleCount(), r_ext_multisample->integer);
-	Ren_Print("anisotropy: %.0f (max %.0f)\n", textureFilterAnisotropic ? r_extTextureFilterAnisotropic->value : 0.0f, maxAnisotropy);
+	{
+		float aniso = 0.0f;
+		if (r_extTextureFilterAnisotropic->integer > 0)
+		{
+			float requested = (r_extTextureFilterAnisotropic->value > 1.0f)
+			                  ? r_extTextureFilterAnisotropic->value
+			                  : (r_extMaxAnisotropy ? r_extMaxAnisotropy->value : 1.0f);
+			aniso = Com_Clamp(1.0f, VK_GetMaxAnisotropy() > 1.0f ? VK_GetMaxAnisotropy() : maxAnisotropy, requested);
+		}
+		Ren_Print("anisotropy: %.0f (max %.0f)\n", aniso, VK_GetMaxAnisotropy() > 1.0f ? VK_GetMaxAnisotropy() : maxAnisotropy);
+	}
 	VK_GfxInfo();
 }
 
