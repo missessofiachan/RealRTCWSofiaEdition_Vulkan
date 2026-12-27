@@ -49,3 +49,8 @@ main/maps/map sources/sp/malta_1.bsp
 main/maps/map sources/sp/malta_1.prt
 main/maps/map sources/sp/malta_1.srf
 main/maps/map sources/sp/malta_1.autosave.map
+
+# Sofia Edition build cache & runtime logs
+.deps/
+steamshim.log
+compile_commands.json
