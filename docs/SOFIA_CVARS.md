@@ -115,17 +115,30 @@ This file lists **only** the live CVars active on the `vulkan-restart` branch.
 
 ---
 
-## Engine, PK3 Cache, Hunk & Profiler
+## Engine, PK3 Cache & Hunk
 
 | CVar | Default | Values | Description |
 | :--- | :---: | :--- | :--- |
 | `fs_pk3Cache` | `1` | `0` / `1` | Disk cache (`pk3cache.dat`) for `.pk3` central-directory metadata and FNV-1a checksums. |
 | `com_hunkMegs` | `0` | `0` = auto-size from RAM, or MB | Auto-sizes hunk up to `2048` MB based on system RAM (`CVAR_LATCH`). |
-## Renderer & Profiler
+
+---
+
+## Renderer (Vulkan / OpenGL1) & Profiler
 
 | CVar | Default | Values | Description |
 | :--- | :---: | :--- | :--- |
 | `cl_renderer` | `"vulkan"` | `"vulkan"` / `"opengl1"` | Active renderer backend (`vid_restart` to switch; falls back to `"opengl1"` if Vulkan fails to load). |
+| `r_scale` | `1` | `0.2` – `4.0` | Vulkan internal render resolution scale factor (`CVAR_ARCHIVE \| CVAR_LATCH`). |
+| `r_ext_multisample` | `0` | `0`, `2`, `4`, `8` | MSAA sample count (`CVAR_ARCHIVE \| CVAR_LATCH`). |
+| `r_vkPipelineCache` | `1` | `0` / `1` / `2` | Disk pipeline cache (`vkpipelines.bin` + `vkpipelinekeys.bin`) to eliminate mid-frame shader/pipeline hitches. |
+| `r_vkBindless` | `1` | `0` / `1` | Bindless descriptor indexing for 2D/3D draw batching. |
+| `r_vkGpuCull` | `1` | `0` / `1` | Compute-shader (`world_cull.comp`) GPU frustum/PVS culling + indirect draws. |
+| `r_vkStaticWorld` | `1` | `0` / `1` | Upload static BSP world geometry to device-local VRAM. |
+| `r_vkWorldBatch` | `1` | `0` / `1` | Merge static world draws into indirect batches. |
+| `r_vkModelBatch` | `1` | `0` / `1` | Batch dynamic model draws. |
+| `r_vkGpuVertex` | `1` | `0` / `1` | GPU-side MD3/MDC vertex interpolation and normal decoding. |
+| `r_vkFoliageInstance` | `1` | `0` / `1` | GPU instanced foliage rendering. |
 | `sofia_profiler` | `1` | `0` / `1` | Enable default-on CPU, GPU (Vulkan timestamp queries / OpenGL `GL_ARB_timer_query`), memory, and storage profiling (`0` during PGO training). |
 | `sofia_profiler_stall_ms` | `16.6` | ms | Frame CPU time threshold above which a stall record is captured and classified. |
 | `sofia_profiler_stall_log` | `0` | `0` / `1` | Print immediate `SOFIA_STALL` alerts to the console when a stall occurs. |
