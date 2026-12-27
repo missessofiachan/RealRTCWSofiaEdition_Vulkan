@@ -349,8 +349,9 @@ typedef struct
 	VkFramebuffer bloomFramebuffers[2];
 	VkDescriptorSet bloomDescriptors[2];
 
-	// Half-res reversed-Z SSAO (r_ssao)
+	// Reversed-Z SSAO (r_ssao: 0=off, 1=low quarter-res, 2=med half-res, 3=high full-res)
 	qboolean ssaoReady;
+	int ssaoDiv;
 	VkExtent2D ssaoExtent;
 	VkShaderModule ssaoFragModule;
 	VkShaderModule ssaoMSFragModule;
@@ -3279,7 +3280,7 @@ static qboolean VK_CreatePresentResources(void)
 		Com_Memset(&ssaoPush, 0, sizeof(ssaoPush));
 		ssaoPush.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 		ssaoPush.offset     = 0;
-		ssaoPush.size       = sizeof(float) * 8;
+		ssaoPush.size       = sizeof(float) * 12;
 
 		Com_Memset(&ssaoLayoutInfo, 0, sizeof(ssaoLayoutInfo));
 		ssaoLayoutInfo.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -3306,8 +3307,9 @@ static qboolean VK_CreatePresentResources(void)
 		int                      si;
 		qboolean                 ssaoOk = qtrue;
 
-		vk.ssaoExtent.width  = (vk.sceneExtent.width >= 4) ? (vk.sceneExtent.width / 4) : 1;
-		vk.ssaoExtent.height = (vk.sceneExtent.height >= 4) ? (vk.sceneExtent.height / 4) : 1;
+		vk.ssaoDiv           = (r_ssao && r_ssao->integer >= 3) ? 1 : (r_ssao && r_ssao->integer == 2) ? 2 : 4;
+		vk.ssaoExtent.width  = (vk.sceneExtent.width >= (uint32_t)vk.ssaoDiv) ? (vk.sceneExtent.width / (uint32_t)vk.ssaoDiv) : 1;
+		vk.ssaoExtent.height = (vk.sceneExtent.height >= (uint32_t)vk.ssaoDiv) ? (vk.sceneExtent.height / (uint32_t)vk.ssaoDiv) : 1;
 
 		Com_Memset(&ssaoAtt, 0, sizeof(ssaoAtt));
 		ssaoAtt.format         = VK_FORMAT_R16G16_SFLOAT;
@@ -11374,7 +11376,7 @@ void VK_ApplySSAO(void)
 	VkRenderPassBeginInfo ssaoRP;
 	VkViewport            viewport;
 	VkRect2D              scissor;
-	float                 push[8];
+	float                 push[12];
 
 	if (!vk.inFrame || !vk.ssaoReady || !r_ssao || r_ssao->integer <= 0 || !vk.frameKeepsDepth ||
 	    backEnd.projection2D || backEnd.viewParms.isPortal || (backEnd.refdef.rdflags & RDF_NOWORLDMODEL))
@@ -11479,6 +11481,10 @@ void VK_ApplySSAO(void)
 	push[5] = (r_ssao_intensity && r_ssao_intensity->value >= 0.0f) ? r_ssao_intensity->value : 1.0f;
 	push[6] = (float)vk.sceneExtent.width;
 	push[7] = (float)vk.sceneExtent.height;
+	push[8] = (vk.ssaoDiv == 1) ? 16.0f : (vk.ssaoDiv == 2) ? 12.0f : 8.0f;
+	push[9] = (float)vk.ssaoDiv;
+	push[10] = 0.0f;
+	push[11] = 0.0f;
 	vkCmdPushConstants(vk.commandBuffer, vk.ssaoPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), push);
 	vkCmdDraw(vk.commandBuffer, 3, 1, 0, 0);
 	vkCmdEndRenderPass(vk.commandBuffer);

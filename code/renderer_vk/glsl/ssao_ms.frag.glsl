@@ -8,6 +8,7 @@ layout(push_constant) uniform PushConstants
 {
 	vec4 proj;
 	vec4 params;
+	vec4 quality;
 } pc;
 
 layout(location = 0) in vec2 fragUV;
@@ -32,7 +33,7 @@ vec3 ViewPos(vec2 uv, float z)
 
 void main()
 {
-	ivec2 fullC = ivec2(gl_FragCoord.xy) * 4;
+	ivec2 fullC = ivec2(fragUV * pc.params.zw);
 	float d0    = FetchDepth(fullC);
 
 	if (d0 <= 1e-6 || d0 >= 0.70)
@@ -45,7 +46,8 @@ void main()
 	vec2  uv0 = (vec2(fullC) + 0.5) / pc.params.zw;
 	vec3  P0  = ViewPos(uv0, z0);
 
-	ivec2 stepC = ivec2(2, 2);
+	int   stepPx = max(int(pc.quality.y), 1);
+	ivec2 stepC  = ivec2(stepPx, stepPx);
 	float dL    = FetchDepth(fullC - ivec2(stepC.x, 0));
 	float dR    = FetchDepth(fullC + ivec2(stepC.x, 0));
 	float dU    = FetchDepth(fullC - ivec2(0, stepC.y));
@@ -70,10 +72,11 @@ void main()
 	float ign     = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 	float angle   = ign * 6.2831853;
 
-	float occ = 0.0;
-	for (int i = 0; i < 8; i++)
+	int   taps = clamp(int(pc.quality.x), 4, 16);
+	float occ  = 0.0;
+	for (int i = 0; i < taps; i++)
 	{
-		float r     = sqrt((float(i) + 0.5) / 8.0) * screenR;
+		float r     = sqrt((float(i) + 0.5) / float(taps)) * screenR;
 		float theta = angle + float(i) * 2.3999632;
 		vec2  suv   = uv0 + vec2(cos(theta), sin(theta)) * r;
 		ivec2 sc    = ivec2(suv * pc.params.zw);
@@ -94,6 +97,6 @@ void main()
 		occ += max(ndotv - 0.10, 0.0) * range;
 	}
 
-	float ao = clamp(1.0 - (occ / 8.0) * pc.params.y * 2.4, 0.20, 1.0);
+	float ao = clamp(1.0 - (occ / float(taps)) * pc.params.y * 2.4, 0.20, 1.0);
 	outSSAO  = vec4(ao, z0, 0.0, 1.0);
 }

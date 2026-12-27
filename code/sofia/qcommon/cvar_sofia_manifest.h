@@ -71,7 +71,7 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "Renderer & Visuals", "r_bloom",                       "1",       "0/1: Native Vulkan quarter-res bloom post-processing" },
 	{ "Renderer & Visuals", "r_bloom_threshold",             "0.95",    "0.1-4.0: Brightness threshold for Vulkan bloom extraction" },
 	{ "Renderer & Visuals", "r_bloom_intensity",             "0.25",    "0.0-2.0: Vulkan bloom composite intensity" },
-	{ "Renderer & Visuals", "r_ssao",                        "0",       "0/1: Quarter-res reversed-Z SSAO with bilateral blur (Vulkan)" },
+	{ "Renderer & Visuals", "r_ssao",                        "0",       "0=off, 1=low (quarter-res), 2=med (half-res), 3=high (full-res) SSAO (Vulkan)" },
 	{ "Renderer & Visuals", "r_ssao_intensity",              "1.0",     "SSAO darkening strength (0.0 - 2.0, Vulkan)" },
 	{ "Renderer & Visuals", "r_ssao_radius",                 "32.0",    "SSAO world-space sampling radius in Quake units (Vulkan)" },
 	{ "Renderer & Visuals", "r_dlightMode",                  "1",       "0/1: 0=classic per-vertex box dlights, 1=smooth per-pixel radial HDR dlights (Vulkan)" },
