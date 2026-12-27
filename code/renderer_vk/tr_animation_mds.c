@@ -431,6 +431,25 @@ void R_AddAnimSurfaces(trRefEntity_t *ent)
 			shader = R_GetShaderByHandle(surface->shaderIndex);
 		}
 
+		// stencil shadows can't do personal models unless polyhedron clipped
+		if (!personalModel
+		    && r_shadows->integer == 2
+		    && fogNum == 0
+		    && !(ent->e.renderfx & (RF_NOSHADOW | RF_DEPTHHACK))
+		    && shader->sort == SS_OPAQUE)
+		{
+			R_AddDrawSurf((void *)surface, tr.shadowShader, 0, 0, 0);
+		}
+
+		// projection shadows work fine with personal models
+		if (r_shadows->integer == 3
+		    && fogNum == 0
+		    && (ent->e.renderfx & RF_SHADOW_PLANE)
+		    && shader->sort == SS_OPAQUE)
+		{
+			R_AddDrawSurf((void *)surface, tr.projectionShadowShader, 0, 0, 0);
+		}
+
 		// don't add third_person objects if not viewing through a portal
 		if (!personalModel)
 		{
@@ -1522,6 +1541,7 @@ static qboolean RB_MDS_SurfaceAnimGPU(mdsSurface_t *surface, mdsHeader_t *header
 	const int *tri;
 
 	if (!r_vkGpuVertex->integer || !tess.shader->vkSkinnable || tess.shader == tr.shadowShader ||
+	    tess.shader == tr.projectionShadowShader ||
 	    !RB_VkModelFogOk() || backEnd.projection2D ||
 	    (backEnd.currentEntity->e.reFlags & (REFLAG_ZOMBIEFX | REFLAG_ZOMBIEFX2)) ||
 	    (fadeStart && fadeStart <= tr.refdef.time) ||
