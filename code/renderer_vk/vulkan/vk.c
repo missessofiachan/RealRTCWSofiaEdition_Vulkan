@@ -2176,7 +2176,7 @@ static VkResult VK_CreateSwapchainAndViews(int width, int height, VkSwapchainKHR
 		viewInfo.sType                       = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
 		viewInfo.image                       = vk.swapchainImages[i];
 		viewInfo.viewType                    = VK_IMAGE_VIEW_TYPE_2D;
-		viewInfo.format                      = vk.sceneFormat;
+		viewInfo.format                      = vk.swapchainFormat;
 		viewInfo.components.r                = VK_COMPONENT_SWIZZLE_IDENTITY;
 		viewInfo.components.g                = VK_COMPONENT_SWIZZLE_IDENTITY;
 		viewInfo.components.b                = VK_COMPONENT_SWIZZLE_IDENTITY;
@@ -2571,7 +2571,7 @@ static qboolean VK_CreatePresentPass(void)
 	uint32_t                i;
 
 	Com_Memset(&colorAttachment, 0, sizeof(colorAttachment));
-	colorAttachment.format         = vk.sceneFormat;
+	colorAttachment.format         = vk.swapchainFormat;
 	colorAttachment.samples        = VK_SAMPLE_COUNT_1_BIT;
 	colorAttachment.loadOp         = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
 	colorAttachment.storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
