@@ -2,6 +2,10 @@
 
 ## Vulkan Renderer
 
+- [ ] **Hybrid Hardware Ray-Traced Shadows (`r_rtShadows` Phase 2):**
+  - Phase 1 static BSP world BLAS/TLAS (`VK_KHR_ray_query` + `VK_KHR_acceleration_structure`) is implemented behind `r_rtShadows` (off by default).
+  - Phase 2: append per-frame dynamic `MDS` NPCs, `MD3`/`MDC` props, and moving doors (`bmodels[1..]`) into a 2-mask TLAS (`mask 0x02`) and add sun/directional shadows across all static world surfaces so characters and props cast grounded shadows on every map.
+
 - [ ] **Half-Res Reversed-Z SSAO (`r_ssao`, `r_ssao_intensity`, `r_ssao_radius`)**
   - **Depth source:** Reuse the opaque-only reversed-Z depth copy (`vk.softDepthImage`) captured before translucent passes so smoke, flames, fog, and 2D HUD are never darkened.
   - **Quality & performance:** Half-resolution SSAO pass + depth-aware bilateral blur to keep doorway/pillar edges crisp without haloing.

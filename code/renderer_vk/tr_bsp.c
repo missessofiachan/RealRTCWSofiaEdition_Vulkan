@@ -2860,7 +2860,7 @@ void RE_LoadWorldMap(const char *name)
 	R_VkBuildWorldCull();
 
 	// Vulkan: optional hardware ray-traced shadow acceleration structure (bmodels[0] static world)
-	if (VK_RTSupported() && s_worldData.numBModels > 0)
+	if (VK_RTSupported() && r_rtShadows && r_rtShadows->integer > 0 && s_worldData.numBModels > 0)
 	{
 		const bmodel_t *worldModel = &s_worldData.bmodels[0];
 		int            numVerts = 0, numIndices = 0;

@@ -695,66 +695,31 @@ int R_MarkFragments(int numPoints, const vec3_t *points, const vec3_t projection
 		// projection on models (mainly for terrain though)
 		else if (*surfaces[i] == SF_TRIANGLES)
 		{
-			// duplicated so we don't mess with the original clips for the curved surfaces
-			vec3_t         lnormals[MAX_VERTS_ON_POLY + 2];
-			float          ldists[MAX_VERTS_ON_POLY + 2];
 			srfTriangles_t *cts;
 			cts = ( srfTriangles_t * ) surfaces[i];
 
-			if (!oldMapping)
+			indexes = cts->indexes;
+			for (k = 0 ; k < cts->numIndexes ; k += 3)
 			{
-				for (k = 0 ; k < numberPoints ; k++)
+				if (!oldMapping && DotProduct(cts->verts[indexes[k]].normal, projectionDir) < 0.05f)
 				{
-					VectorNegate(normals[k], lnormals[k]);
-					ldists[k] = -dists[k];
+					continue;
 				}
-				VectorNegate(normals[numberPoints], lnormals[numberPoints]);
-				ldists[numberPoints] = dists[numberPoints + 1];
-				VectorNegate(normals[numberPoints + 1], lnormals[numberPoints + 1]);
-				ldists[numberPoints + 1] = dists[numberPoints];
-
-				indexes = cts->indexes;
-				for (k = 0 ; k < cts->numIndexes ; k += 3)
+				for (j = 0 ; j < 3 ; j++)
 				{
-					for (j = 0 ; j < 3 ; j++)
-					{
-						v = cts->verts[indexes[k + j]].xyz;
-						VectorMA(v, MARKER_OFFSET, cts->verts[indexes[k + j]].normal, clipPoints[0][j]);
-					}
-					// add the fragments of this face
-					R_AddMarkFragments(3, clipPoints,
-					                   numPlanes, lnormals, ldists,
-					                   maxPoints, pointBuffer,
-					                   maxFragments, fragmentBuffer,
-					                   &returnedPoints, &returnedFragments, mins, maxs);
-
-					if (returnedFragments == maxFragments)
-					{
-						return returnedFragments;   // not enough space for more fragments
-					}
+					v = cts->verts[indexes[k + j]].xyz;
+					VectorMA(v, MARKER_OFFSET, cts->verts[indexes[k + j]].normal, clipPoints[0][j]);
 				}
-			}
-			else
-			{
-				indexes = cts->indexes;
-				for (k = 0 ; k < cts->numIndexes ; k += 3)
-				{
-					for (j = 0 ; j < 3 ; j++)
-					{
-						v = cts->verts[indexes[k + j]].xyz;
-						VectorMA(v, MARKER_OFFSET, cts->verts[indexes[k + j]].normal, clipPoints[0][j]);
-					}
-					// add the fragments of this face
-					R_AddMarkFragments(3, clipPoints,
-					                   numPlanes, normals, dists,
-					                   maxPoints, pointBuffer,
-					                   maxFragments, fragmentBuffer,
-					                   &returnedPoints, &returnedFragments, mins, maxs);
+				// add the fragments of this face
+				R_AddMarkFragments(3, clipPoints,
+				                   numPlanes, normals, dists,
+				                   maxPoints, pointBuffer,
+				                   maxFragments, fragmentBuffer,
+				                   &returnedPoints, &returnedFragments, mins, maxs);
 
-					if (returnedFragments == maxFragments)
-					{
-						return returnedFragments;   // not enough space for more fragments
-					}
+				if (returnedFragments == maxFragments)
+				{
+					return returnedFragments;   // not enough space for more fragments
 				}
 			}
 

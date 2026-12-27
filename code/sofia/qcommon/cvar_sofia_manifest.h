@@ -72,7 +72,7 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "Renderer & Visuals", "r_bloom_threshold",             "0.95",    "0.1-4.0: Brightness threshold for Vulkan bloom extraction" },
 	{ "Renderer & Visuals", "r_bloom_intensity",             "0.25",    "0.0-2.0: Vulkan bloom composite intensity" },
 	{ "Renderer & Visuals", "r_dlightMode",                  "1",       "0/1: 0=classic per-vertex box dlights, 1=smooth per-pixel radial HDR dlights (Vulkan)" },
-	{ "Renderer & Visuals", "r_rtShadows",                   "1",       "0/1/2: 0=off, 1=1-ray crisp hardware RT shadows, 2=4-ray soft RT shadows (Vulkan)" },
+	{ "Renderer & Visuals", "r_rtShadows",                   "0",       "0/1/2: 0=off, 1=1-ray crisp hardware RT shadows, 2=4-ray soft RT shadows (Vulkan)" },
 
 	// Profiler & Diagnostics
 	{ "Profiler & Diagnostics", "sofia_profiler",            "1",       "0/1: Default-on CPU/GPU/memory/storage profiler" },
