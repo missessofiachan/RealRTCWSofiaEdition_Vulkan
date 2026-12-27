@@ -107,21 +107,40 @@ void main()
 
 	if (dl.info.z > 0.5)
 	{
-		int  count     = int(dl.info.x);
-		vec3 dlightSum = vec3(0.0);
+		int   count     = int(dl.info.x);
+		vec3  dlightSum = vec3(0.0);
+		vec3  N         = cross(dFdx(fragWorldPos), dFdy(fragWorldPos));
+		float nLen      = length(N);
+		vec3  Ne        = cross(dFdx(fragEyePos), dFdy(fragEyePos));
+
+		N = (nLen > 1e-6) ? (N / nLen) : vec3(0.0, 0.0, 1.0);
+		if (dot(Ne, -fragEyePos) < 0.0)
+		{
+			N = -N;
+		}
 
 		for (int i = 0; i < count && i < 32; i++)
 		{
 			vec4  o     = dl.lights[3 * i];
 			vec4  c     = dl.lights[3 * i + 1];
-			float d     = length(o.xyz - fragWorldPos);
-			float atten = clamp(1.0 - d / max(o.w, 1.0), 0.0, 1.0);
+			vec3  delta = o.xyz - fragWorldPos;
+			float d     = length(delta);
 
-			atten      = atten * atten * c.w;
+			if (d >= o.w || o.w <= 0.0)
+			{
+				continue;
+			}
+
+			vec3  L       = delta / max(d, 1e-4);
+			float ndl     = max(dot(N, L), 0.0);
+			float falloff = 1.0 - (d / o.w);
+			float atten   = min(falloff * falloff * c.w, 1.0) * ndl;
+
 			dlightSum += (c.rgb / 255.0) * atten;
 		}
 
-		color.rgb += prev.rgb * dlightSum;
+		dlightSum = min(dlightSum, vec3(1.5));
+		color.rgb = color.rgb * (vec3(1.0) + dlightSum) + prev.rgb * dlightSum * 0.08;
 	}
 	else
 	{

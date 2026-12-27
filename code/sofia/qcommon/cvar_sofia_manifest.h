@@ -69,8 +69,8 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "Renderer & Visuals", "r_vkSharpen",                   "0.25",    "0.0-1.0: Contrast Adaptive Sharpening (CAS) strength in Vulkan gamma pass" },
 	{ "Renderer & Visuals", "r_hdr",                         "1",       "0/1: 16-bit float (R16G16B16A16_SFLOAT) HDR offscreen scene target; requires vid_restart" },
 	{ "Renderer & Visuals", "r_bloom",                       "1",       "0/1: Native Vulkan quarter-res bloom post-processing" },
-	{ "Renderer & Visuals", "r_bloom_threshold",             "0.85",    "0.1-4.0: Brightness threshold for Vulkan bloom extraction" },
-	{ "Renderer & Visuals", "r_bloom_intensity",             "0.35",    "0.0-2.0: Vulkan bloom composite intensity" },
+	{ "Renderer & Visuals", "r_bloom_threshold",             "0.95",    "0.1-4.0: Brightness threshold for Vulkan bloom extraction" },
+	{ "Renderer & Visuals", "r_bloom_intensity",             "0.25",    "0.0-2.0: Vulkan bloom composite intensity" },
 	{ "Renderer & Visuals", "r_dlightMode",                  "1",       "0/1: 0=classic per-vertex box dlights, 1=smooth per-pixel radial HDR dlights (Vulkan)" },
 
 	// Profiler & Diagnostics

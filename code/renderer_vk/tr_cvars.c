@@ -405,8 +405,8 @@ void R_Register(void)
 	r_vkSharpen       = ri.Cvar_Get("r_vkSharpen", "0.25", CVAR_ARCHIVE);
 	r_hdr             = ri.Cvar_Get("r_hdr", "1", CVAR_ARCHIVE | CVAR_LATCH);
 	r_bloom           = ri.Cvar_Get("r_bloom", "1", CVAR_ARCHIVE);
-	r_bloom_threshold = ri.Cvar_Get("r_bloom_threshold", "0.85", CVAR_ARCHIVE);
-	r_bloom_intensity = ri.Cvar_Get("r_bloom_intensity", "0.35", CVAR_ARCHIVE);
+	r_bloom_threshold = ri.Cvar_Get("r_bloom_threshold", "0.95", CVAR_ARCHIVE);
+	r_bloom_intensity = ri.Cvar_Get("r_bloom_intensity", "0.25", CVAR_ARCHIVE);
 	r_dlightMode      = ri.Cvar_Get("r_dlightMode", "1", CVAR_ARCHIVE);
 
 	// keep compiled pipelines between runs in vkpipelines.bin in the homepath,
