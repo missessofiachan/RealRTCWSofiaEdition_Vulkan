@@ -614,8 +614,12 @@ static void Upload32(image_t *image, unsigned *data,
 	// perform optional picmip operation
 	if (picmip)
 	{
-		scaled_width  >>= r_picMip->integer;
-		scaled_height >>= r_picMip->integer;
+		int mip = (tr.characterMip && r_picmip2) ? r_picmip2->integer : r_picMip->integer;
+		if (mip > 0)
+		{
+			scaled_width  >>= mip;
+			scaled_height >>= mip;
+		}
 	}
 
 	// clamp to minimum size
@@ -1495,7 +1499,20 @@ qboolean RE_GetSkinModel(qhandle_t skinid, const char *type, char *name)
 {
 	int    i;
 	int    hash;
-	skin_t *skin = tr.skins[skinid];
+	skin_t *skin;
+
+	if (skinid < 1 || skinid >= tr.numSkins)
+	{
+		return qfalse;
+	}
+
+	skin = tr.skins[skinid];
+
+	if (!Q_stricmp(type, "playerscale"))
+	{
+		Com_sprintf(name, MAX_QPATH, "%.2f %.2f %.2f", skin->scale[0], skin->scale[1], skin->scale[2]);
+		return qtrue;
+	}
 
 	hash = Com_HashKey((char *)type, strlen(type));
 
@@ -1727,6 +1744,15 @@ qhandle_t RE_RegisterSkin(const char *name)
 			Q_strncpyz(model->model, token, sizeof(model->model));
 
 			skin->numModels++;
+			continue;
+		}
+
+		if (strstr(token, "playerscale"))
+		{
+			token = CommaParse(&text_p);
+			skin->scale[0] = atof(token);
+			skin->scale[1] = atof(token);
+			skin->scale[2] = atof(token);
 			continue;
 		}
 

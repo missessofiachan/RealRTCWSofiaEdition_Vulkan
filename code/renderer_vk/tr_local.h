@@ -819,6 +819,7 @@ typedef struct skin_s
 	int numModels;
 	skinSurface_t *surfaces;        ///< dynamically allocated array of surfaces
 	skinModel_t *models[MAX_PART_MODELS];
+	vec3_t scale;
 } skin_t;
 
 /**
@@ -1677,6 +1678,7 @@ typedef struct
 	int allowCompress;                          ///< temp var used while parsing shader only
 
 	qboolean gammaInShader;                     ///< r_gamma/overbright applied in the gamma pass (off with r_ignorehwgamma)
+	qboolean characterMip;                      ///< temp var used while parsing picmip2 shader
 
 } trGlobals_t;
 
@@ -2178,6 +2180,7 @@ void RE_AddCoronaToScene(const vec3_t org, float r, float g, float b, float scal
 int R_LightForPoint(vec3_t point, vec3_t ambientLight, vec3_t directedLight, vec3_t lightDir);
 void RB_ZombieFXInit(void);
 void RB_ZombieFXAddNewHit(int entityNum, const vec3_t hitPos, const vec3_t hitDir);
+void RB_ZombieFX(int part, drawSurf_t *drawSurf, int oldNumVerts, int oldNumIndex);
 int64_t RE_SofiaSyncGetLastGpuFrameNs(void);
 qboolean R_GetModeInfo(int *width, int *height, float *windowAspect, int mode);
 

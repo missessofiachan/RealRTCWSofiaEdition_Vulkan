@@ -127,6 +127,7 @@ extern cvar_t *r_offsetFactor;
 extern cvar_t *r_offsetUnits;
 extern cvar_t *r_overBrightBits;
 extern cvar_t *r_picMip;
+extern cvar_t *r_picmip2;
 extern cvar_t *r_portalOnly;
 extern cvar_t *r_portalSky;
 extern cvar_t *r_printShaders;

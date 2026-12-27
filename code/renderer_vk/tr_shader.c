@@ -1711,6 +1711,8 @@ static qboolean ParseShader(char **text)
 	char *token;
 	int  s = 0;
 
+	tr.characterMip = qfalse;
+
 	tr.allowCompress = qtrue;   // allow compression by default
 
 	token = COM_ParseExt(text, qtrue);
@@ -1836,6 +1838,7 @@ static qboolean ParseShader(char **text)
 		// RTCW-SP character picmip directive (must not abort ParseShader)
 		else if (!Q_stricmp(token, "picmip2"))
 		{
+			tr.characterMip = qtrue;
 			continue;
 		}
 		// polygonOffset

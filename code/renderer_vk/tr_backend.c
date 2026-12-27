@@ -399,8 +399,20 @@ void RB_RenderDrawSurfList(drawSurf_t *drawSurfs, int numDrawSurfs)
 		if (drawSurf->sort == oldSort)
 		{
 			// fast path, same as previous sort
+			int oldNumVerts = tess.numVertexes;
+			int oldNumIndex = tess.numIndexes;
+
 			RB_MarkSoftSurface(drawSurf->surface, depthRange);
 			rb_surfaceTable[*drawSurf->surface] (drawSurf->surface);
+
+			if (backEnd.currentEntity && (backEnd.currentEntity->e.reFlags & REFLAG_ZOMBIEFX))
+			{
+				RB_ZombieFX(0, drawSurf, oldNumVerts, oldNumIndex);
+			}
+			else if (backEnd.currentEntity && (backEnd.currentEntity->e.reFlags & REFLAG_ZOMBIEFX2))
+			{
+				RB_ZombieFX(1, drawSurf, oldNumVerts, oldNumIndex);
+			}
 			continue;
 		}
 		oldSort = drawSurf->sort;
@@ -487,8 +499,22 @@ void RB_RenderDrawSurfList(drawSurf_t *drawSurfs, int numDrawSurfs)
 		}
 
 		// add the triangles for this surface
-		RB_MarkSoftSurface(drawSurf->surface, depthRange);
-		rb_surfaceTable[*drawSurf->surface] (drawSurf->surface);
+		{
+			int oldNumVerts = tess.numVertexes;
+			int oldNumIndex = tess.numIndexes;
+
+			RB_MarkSoftSurface(drawSurf->surface, depthRange);
+			rb_surfaceTable[*drawSurf->surface] (drawSurf->surface);
+
+			if (backEnd.currentEntity && (backEnd.currentEntity->e.reFlags & REFLAG_ZOMBIEFX))
+			{
+				RB_ZombieFX(0, drawSurf, oldNumVerts, oldNumIndex);
+			}
+			else if (backEnd.currentEntity && (backEnd.currentEntity->e.reFlags & REFLAG_ZOMBIEFX2))
+			{
+				RB_ZombieFX(1, drawSurf, oldNumVerts, oldNumIndex);
+			}
+		}
 	}
 
 	// draw the contents of the last shader batch

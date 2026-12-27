@@ -1523,6 +1523,7 @@ static qboolean RB_MDS_SurfaceAnimGPU(mdsSurface_t *surface, mdsHeader_t *header
 
 	if (!r_vkGpuVertex->integer || !tess.shader->vkSkinnable || tess.shader == tr.shadowShader ||
 	    !RB_VkModelFogOk() || backEnd.projection2D ||
+	    (backEnd.currentEntity->e.reFlags & (REFLAG_ZOMBIEFX | REFLAG_ZOMBIEFX2)) ||
 	    (fadeStart && fadeStart <= tr.refdef.time) ||
 	    r_bonesDebug->integer || r_showTris->integer || r_showNormals->integer || r_debugShaderSurfaceFlags->integer)
 	{
