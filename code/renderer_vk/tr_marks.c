@@ -37,7 +37,7 @@
 
 #define MAX_VERTS_ON_POLY       64
 
-#define MARKER_OFFSET           0   // 1
+#define MARKER_OFFSET           0.125f // slight normal offset for 32-bit reversed-Z depth
 
 // just make these global to prevent having to add more paramaters, which add overhead
 static vec3_t bestnormal;
@@ -426,6 +426,29 @@ int R_MarkFragments(int numPoints, const vec3_t *points, const vec3_t projection
 	dists[numberPoints + 1] = DotProduct(normals[numberPoints + 1], points[0]) - radius * (1 + oldMapping * 10);
 	numPlanes               = numberPoints + 2;
 
+	vec3_t clipNormals[MAX_VERTS_ON_POLY + 2];
+	float  clipDists[MAX_VERTS_ON_POLY + 2];
+	if (!oldMapping)
+	{
+		for (i = 0; i < numberPoints; i++)
+		{
+			VectorNegate(normals[i], clipNormals[i]);
+			clipDists[i] = -dists[i];
+		}
+		VectorNegate(normals[numberPoints], clipNormals[numberPoints]);
+		clipDists[numberPoints] = dists[numberPoints + 1];
+		VectorNegate(normals[numberPoints + 1], clipNormals[numberPoints + 1]);
+		clipDists[numberPoints + 1] = dists[numberPoints];
+	}
+	else
+	{
+		for (i = 0; i < numPlanes; i++)
+		{
+			VectorCopy(normals[i], clipNormals[i]);
+			clipDists[i] = dists[i];
+		}
+	}
+
 	numsurfaces = 0;
 	R_BoxSurfaces_r(tr.world->nodes, mins, maxs, surfaces, 4096, &numsurfaces, projectionDir);
 
@@ -489,7 +512,7 @@ int R_MarkFragments(int numPoints, const vec3_t *points, const vec3_t projection
 					{
 						// add the fragments of this triangle
 						R_AddMarkFragments(numClipPoints, clipPoints,
-						                   numPlanes, normals, dists,
+						                   numPlanes, clipNormals, clipDists,
 						                   maxPoints, pointBuffer,
 						                   maxFragments, fragmentBuffer,
 						                   &returnedPoints, &returnedFragments, mins, maxs);
@@ -515,7 +538,7 @@ int R_MarkFragments(int numPoints, const vec3_t *points, const vec3_t projection
 					{
 						// add the fragments of this triangle
 						R_AddMarkFragments(numClipPoints, clipPoints,
-						                   numPlanes, normals, dists,
+						                   numPlanes, clipNormals, clipDists,
 						                   maxPoints, pointBuffer,
 						                   maxFragments, fragmentBuffer,
 						                   &returnedPoints, &returnedFragments, mins, maxs);
@@ -705,7 +728,7 @@ int R_MarkFragments(int numPoints, const vec3_t *points, const vec3_t projection
 				// receives the mark has a normal opposing projectionDir
 				// (same test as the SF_GRID path); Vulkan loads planar BSP
 				// faces as SF_TRIANGLES, so this is the main world path
-				if (DotProduct(cts->verts[indexes[k]].normal, projectionDir) > -0.1f)
+				if (!oldMapping && DotProduct(cts->verts[indexes[k]].normal, projectionDir) < 0.05f)
 				{
 					continue;
 				}
@@ -716,7 +739,7 @@ int R_MarkFragments(int numPoints, const vec3_t *points, const vec3_t projection
 				}
 				// add the fragments of this face
 				R_AddMarkFragments(3, clipPoints,
-				                   numPlanes, normals, dists,
+				                   numPlanes, clipNormals, clipDists,
 				                   maxPoints, pointBuffer,
 				                   maxFragments, fragmentBuffer,
 				                   &returnedPoints, &returnedFragments, mins, maxs);
