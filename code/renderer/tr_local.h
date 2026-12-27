@@ -46,6 +46,8 @@ QGL_DESKTOP_1_1_FIXED_FUNCTION_PROCS;
 QGL_3_0_PROCS;
 QGL_ARB_framebuffer_object_PROCS;
 QGL_ARB_vertex_fragment_program_PROCS;
+QGL_ARB_occlusion_query_PROCS;
+QGL_ARB_timer_query_PROCS;
 #undef GLE
 
 #ifdef USE_OPENGLES
@@ -1295,6 +1297,7 @@ typedef struct {
 	qboolean	framebufferMultisample;
 
 	qboolean	arbPrograms;            // GL_ARB_vertex_program + GL_ARB_fragment_program
+	qboolean	timerQuery;             // GL_ARB_timer_query
 } glRefConfig_t;
 
 extern glRefConfig_t glRefConfig;
@@ -2100,6 +2103,8 @@ void RE_StretchPicGradient( float x, float y, float w, float h,
 							float s1, float t1, float s2, float t2, qhandle_t hShader, const float *gradientColor, int gradientType );
 void RE_BeginFrame( stereoFrame_t stereoFrame );
 void RE_EndFrame( int *frontEndMsec, int *backEndMsec );
+void RB_GpuTimer_Shutdown( void );
+int64_t RE_SofiaSyncGetLastGpuFrameNs( void );
 void RE_SaveJPG(char * filename, int quality, int image_width, int image_height,
                 unsigned char *image_buffer, int padding);
 size_t RE_SaveJPGToBuffer(byte *buffer, size_t bufSize, int quality,

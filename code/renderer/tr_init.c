@@ -1577,6 +1577,7 @@ void RE_Shutdown( qboolean destroyWindow ) {
 	ri.Cmd_RemoveCommand( "fbolist" );
 
 	FBO_Shutdown();
+	RB_GpuTimer_Shutdown();
 
 	// Ridah
 	ri.Cmd_RemoveCommand( "cropimages" );
@@ -1694,6 +1695,7 @@ refexport_t *GetRefAPI( int apiVersion, refimport_t *rimp ) {
 
 	// RF
 	re.ZombieFXAddNewHit = RB_ZombieFXAddNewHit;
+	re.SofiaSyncGetLastGpuFrameNs = RE_SofiaSyncGetLastGpuFrameNs;
 
 	return &re;
 }

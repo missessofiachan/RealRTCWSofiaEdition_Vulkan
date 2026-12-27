@@ -267,6 +267,12 @@ ifndef USE_RENDERER_DLOPEN
 USE_RENDERER_DLOPEN=1
 endif
 
+ifndef BUILD_RENDERER_VULKAN
+BUILD_RENDERER_VULKAN=1
+endif
+
+GLSLC ?= glslc
+
 ifndef USE_XDG
 USE_XDG=0
 endif
@@ -308,6 +314,7 @@ STEAMSHIMDIR=$(MOUNT_DIR)/steamshim
 CDIR=$(MOUNT_DIR)/client
 SDIR=$(MOUNT_DIR)/server
 RDIR=$(MOUNT_DIR)/renderer
+RVKDIR=$(MOUNT_DIR)/renderer_vk
 CMDIR=$(MOUNT_DIR)/qcommon
 SDLDIR=$(MOUNT_DIR)/sdl
 ASMDIR=$(MOUNT_DIR)/asm
@@ -1164,6 +1171,9 @@ endif
 ifneq ($(BUILD_CLIENT),0)
   ifneq ($(USE_RENDERER_DLOPEN),0)
     TARGETS += $(B)/$(CLIENTBIN)$(FULLBINEXT) $(B)/renderer_sp_opengl1_$(SHLIBNAME)
+    ifeq ($(BUILD_RENDERER_VULKAN),1)
+      TARGETS += $(B)/renderer_sp_vulkan_$(SHLIBNAME)
+    endif
   else
     TARGETS += $(B)/$(CLIENTBIN)$(FULLBINEXT)
   endif
@@ -1389,6 +1399,11 @@ endef
 define DO_REF_CC
 $(echo_cmd) "REF_CC $<"
 $(Q)$(CC) $(SHLIBCFLAGS) $(CFLAGS) $(CLIENT_CFLAGS) $(OPTIMIZE) -o $@ -c $<
+endef
+
+define DO_REF_VK_CC
+$(echo_cmd) "REF_VK_CC $<"
+$(Q)$(CC) $(SHLIBCFLAGS) $(CFLAGS) $(CLIENT_CFLAGS) -I$(RVKDIR) -DVK_NO_PROTOTYPES $(OPTIMIZE) -o $@ -c $<
 endef
 
 define DO_REF_CC_ALTIVEC
@@ -1637,6 +1652,9 @@ makedirs:
 	@$(MKDIR) $(B)/client/opus
 	@$(MKDIR) $(B)/client/vorbis
 	@$(MKDIR) $(B)/renderer
+	@$(MKDIR) $(B)/renderer_vk
+	@$(MKDIR) $(B)/renderer_vk/vulkan
+	@$(MKDIR) $(B)/renderer_vk/spv
 	@$(MKDIR) $(B)/ded
 	@$(MKDIR) $(B)/bspc
 	@$(MKDIR) $(B)/$(BASEGAME)/cgame
@@ -2093,6 +2111,54 @@ endif
   Q3ROBJ += $(B)/renderer/sdl_gamma.o
   Q3ROBJ += $(B)/renderer/sdl_glimp.o
 
+VK_GLSL_SHADERS := $(sort $(wildcard $(RVKDIR)/glsl/*.glsl))
+VK_SHADERS_C    := $(B)/renderer_vk/vk_shaders.c
+
+Q3RVKOBJ = \
+  $(B)/renderer_vk/tr_animation_mds.o \
+  $(B)/renderer_vk/tr_backend.o \
+  $(B)/renderer_vk/tr_bsp.o \
+  $(B)/renderer_vk/tr_cmds.o \
+  $(B)/renderer_vk/tr_cmesh.o \
+  $(B)/renderer_vk/tr_curve.o \
+  $(B)/renderer_vk/tr_cvars.o \
+  $(B)/renderer_vk/tr_decals.o \
+  $(B)/renderer_vk/tr_flares.o \
+  $(B)/renderer_vk/tr_image.o \
+  $(B)/renderer_vk/tr_init.o \
+  $(B)/renderer_vk/tr_light.o \
+  $(B)/renderer_vk/tr_main.o \
+  $(B)/renderer_vk/tr_marks.o \
+  $(B)/renderer_vk/tr_mesh.o \
+  $(B)/renderer_vk/tr_model.o \
+  $(B)/renderer_vk/tr_scene.o \
+  $(B)/renderer_vk/tr_shade.o \
+  $(B)/renderer_vk/tr_shade_calc.o \
+  $(B)/renderer_vk/tr_shader.o \
+  $(B)/renderer_vk/tr_shadows.o \
+  $(B)/renderer_vk/tr_sky.o \
+  $(B)/renderer_vk/tr_surface.o \
+  $(B)/renderer_vk/tr_world.o \
+  $(B)/renderer_vk/vulkan/vk.o \
+  $(B)/renderer_vk/vulkan/vk_pipeline_keys.o \
+  $(B)/renderer_vk/vk_shaders.o \
+  $(B)/renderer_vk/sdl_vkimp.o \
+  $(B)/renderer/tr_font.o \
+  $(B)/renderer/tr_image_bmp.o \
+  $(B)/renderer/tr_image_jpg.o \
+  $(B)/renderer/tr_image_pcx.o \
+  $(B)/renderer/tr_image_png.o \
+  $(B)/renderer/tr_image_tga.o \
+  $(B)/renderer/tr_noise.o
+
+ifneq ($(USE_RENDERER_DLOPEN), 0)
+  Q3RVKOBJ += \
+    $(B)/renderer/q_shared.o \
+    $(B)/renderer/puff.o \
+    $(B)/renderer/q_math.o \
+    $(B)/renderer/tr_subs.o
+endif
+
 ifneq ($(USE_RENDERER_DLOPEN), 0)
   Q3ROBJ += \
     $(B)/renderer/q_shared.o \
@@ -2461,6 +2527,11 @@ $(B)/$(CLIENTBIN)$(FULLBINEXT): $(Q3OBJ) $(LIBSDLMAIN)
 $(B)/renderer_sp_opengl1_$(SHLIBNAME): $(Q3ROBJ) $(JPGOBJ) $(FTOBJ)
 	$(echo_cmd) "LD $@"
 	$(Q)$(CC) $(CFLAGS) $(SHLIBLDFLAGS) -o $@ $(Q3ROBJ) $(JPGOBJ) $(FTOBJ) \
+		$(THREAD_LIBS) $(LIBSDLMAIN) $(RENDERER_LIBS) $(LIBS)
+
+$(B)/renderer_sp_vulkan_$(SHLIBNAME): $(Q3RVKOBJ) $(JPGOBJ) $(FTOBJ)
+	$(echo_cmd) "LD $@"
+	$(Q)$(CC) $(CFLAGS) $(SHLIBLDFLAGS) -Wl,--no-undefined -o $@ $(Q3RVKOBJ) $(JPGOBJ) $(FTOBJ) \
 		$(THREAD_LIBS) $(LIBSDLMAIN) $(RENDERER_LIBS) $(LIBS)
 
 else
@@ -2912,6 +2983,25 @@ $(B)/renderer/%.o: $(JPDIR)/%.c
 
 $(B)/renderer/%.o: $(RDIR)/%.c
 	$(DO_REF_CC)
+
+$(VK_SHADERS_C): $(VK_GLSL_SHADERS) $(RVKDIR)/glsl/embed_shaders.py | makedirs
+	$(echo_cmd) "GLSLC $@"
+	$(Q)python3 $(RVKDIR)/glsl/embed_shaders.py --glslc $(GLSLC) --spv-dir $(B)/renderer_vk/spv --out $@ $(VK_GLSL_SHADERS)
+
+vk_shaders:
+	$(MAKE) B=$(BR) $(BR)/renderer_vk/vk_shaders.o
+
+$(B)/renderer_vk/vk_shaders.o: $(VK_SHADERS_C)
+	$(DO_REF_VK_CC)
+
+$(B)/renderer_vk/%.o: $(RVKDIR)/%.c
+	$(DO_REF_VK_CC)
+
+$(B)/renderer_vk/vulkan/%.o: $(RVKDIR)/vulkan/%.c
+	$(DO_REF_VK_CC)
+
+$(B)/renderer_vk/sdl_vkimp.o: $(SDLDIR)/sdl_vkimp.c
+	$(DO_REF_VK_CC)
 
 $(B)/renderer/tr_altivec.o: $(RDIR)/tr_altivec.c
 	$(DO_REF_CC_ALTIVEC)

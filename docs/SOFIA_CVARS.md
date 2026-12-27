@@ -121,7 +121,12 @@ This file lists **only** the live CVars active on the `vulkan-restart` branch.
 | :--- | :---: | :--- | :--- |
 | `fs_pk3Cache` | `1` | `0` / `1` | Disk cache (`pk3cache.dat`) for `.pk3` central-directory metadata and FNV-1a checksums. |
 | `com_hunkMegs` | `0` | `0` = auto-size from RAM, or MB | Auto-sizes hunk up to `2048` MB based on system RAM (`CVAR_LATCH`). |
-| `sofia_profiler` | `1` | `0` / `1` | Enable default-on CPU, GPU, memory, and storage profiling (`0` during PGO training). |
+## Renderer & Profiler
+
+| CVar | Default | Values | Description |
+| :--- | :---: | :--- | :--- |
+| `cl_renderer` | `"vulkan"` | `"vulkan"` / `"opengl1"` | Active renderer backend (`vid_restart` to switch; falls back to `"opengl1"` if Vulkan fails to load). |
+| `sofia_profiler` | `1` | `0` / `1` | Enable default-on CPU, GPU (Vulkan timestamp queries / OpenGL `GL_ARB_timer_query`), memory, and storage profiling (`0` during PGO training). |
 | `sofia_profiler_stall_ms` | `16.6` | ms | Frame CPU time threshold above which a stall record is captured and classified. |
 | `sofia_profiler_stall_log` | `0` | `0` / `1` | Print immediate `SOFIA_STALL` alerts to the console when a stall occurs. |
 | `sofia_profiler_log` | `1` | `0` / `1` | Auto-append `SESSION`, `STALL`, and 10s `SUMMARY` lines to `sofia_perf.log`. |

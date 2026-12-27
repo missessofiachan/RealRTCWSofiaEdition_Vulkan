@@ -761,6 +761,9 @@ void SCR_UpdateScreen( void ) {
 			re.EndFrame( NULL, NULL );
 		}
 		SOFIA_PROF_END( SOFIA_PROF_RENDER_ENDFRAME );
+		if ( re.SofiaSyncGetLastGpuFrameNs ) {
+			Com_SofiaProfiler_RecordGpuNs( re.SofiaSyncGetLastGpuFrameNs() );
+		}
 	}
 
 	recursive = 0;

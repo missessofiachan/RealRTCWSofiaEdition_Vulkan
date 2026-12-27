@@ -1612,6 +1612,74 @@ const void *RB_ClearDepth(const void *data)
 	return (const void *)(cmd + 1);
 }
 
+#define GPU_TIMER_SLOTS 3
+static struct {
+	GLuint   queries[GPU_TIMER_SLOTS];
+	qboolean pending[GPU_TIMER_SLOTS];
+	int      writeIdx;
+	int      readIdx;
+	qboolean active;
+	qboolean initialized;
+	int64_t  lastGpuFrameNs;
+} s_gpuTimer;
+
+static void RB_GpuTimer_BeginFrame( void ) {
+	if ( !glRefConfig.timerQuery || s_gpuTimer.active ) {
+		return;
+	}
+	if ( !s_gpuTimer.initialized ) {
+		qglGenQueries( GPU_TIMER_SLOTS, s_gpuTimer.queries );
+		s_gpuTimer.initialized = qtrue;
+	}
+	if ( !s_gpuTimer.pending[s_gpuTimer.writeIdx] ) {
+		qglBeginQuery( GL_TIME_ELAPSED, s_gpuTimer.queries[s_gpuTimer.writeIdx] );
+		s_gpuTimer.active = qtrue;
+	}
+}
+
+static void RB_GpuTimer_EndFrame( void ) {
+	int i;
+
+	if ( !glRefConfig.timerQuery || !s_gpuTimer.initialized ) {
+		return;
+	}
+	if ( s_gpuTimer.active ) {
+		qglEndQuery( GL_TIME_ELAPSED );
+		s_gpuTimer.pending[s_gpuTimer.writeIdx] = qtrue;
+		s_gpuTimer.writeIdx = ( s_gpuTimer.writeIdx + 1 ) % GPU_TIMER_SLOTS;
+		s_gpuTimer.active = qfalse;
+	}
+	for ( i = 0; i < GPU_TIMER_SLOTS; i++ ) {
+		int idx = s_gpuTimer.readIdx;
+		GLint available = 0;
+		if ( !s_gpuTimer.pending[idx] ) {
+			break;
+		}
+		qglGetQueryObjectiv( s_gpuTimer.queries[idx], GL_QUERY_RESULT_AVAILABLE, &available );
+		if ( !available ) {
+			break;
+		}
+		{
+			GLuint64 elapsedNs = 0;
+			qglGetQueryObjectui64v( s_gpuTimer.queries[idx], GL_QUERY_RESULT, &elapsedNs );
+			s_gpuTimer.lastGpuFrameNs = (int64_t)elapsedNs;
+		}
+		s_gpuTimer.pending[idx] = qfalse;
+		s_gpuTimer.readIdx = ( idx + 1 ) % GPU_TIMER_SLOTS;
+	}
+}
+
+void RB_GpuTimer_Shutdown( void ) {
+	if ( s_gpuTimer.initialized && qglDeleteQueries ) {
+		qglDeleteQueries( GPU_TIMER_SLOTS, s_gpuTimer.queries );
+	}
+	Com_Memset( &s_gpuTimer, 0, sizeof( s_gpuTimer ) );
+}
+
+int64_t RE_SofiaSyncGetLastGpuFrameNs( void ) {
+	return s_gpuTimer.lastGpuFrameNs;
+}
+
 /*
 =============
 RB_SwapBuffers
@@ -1669,6 +1737,8 @@ const void  *RB_SwapBuffers( const void *data ) {
 		FBO_PostProcess();
 	}
 
+	RB_GpuTimer_EndFrame();
+
 	GLimp_EndFrame();
 
 	if ( fboEnabled ) {
@@ -1694,6 +1764,8 @@ void RB_ExecuteRenderCommands( const void *data ) {
 	int t1, t2;
 
 	t1 = ri.Milliseconds();
+
+	RB_GpuTimer_BeginFrame();
 
 	while ( 1 ) {
 		data = PADP(data, sizeof(void *));

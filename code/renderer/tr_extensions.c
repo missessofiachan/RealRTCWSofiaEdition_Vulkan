@@ -82,4 +82,21 @@ void GLimp_InitExtraExtensions( void )
 	{
 		ri.Printf( PRINT_ALL, result[2], extension );
 	}
+
+	extension = "GL_ARB_timer_query";
+	if ( SDL_GL_ExtensionSupported( extension ) )
+	{
+		glExtFuncMissing = qfalse;
+#define GLE(ret, name, ...) qgl##name = (name##proc *) SDL_GL_GetProcAddress("gl" #name); if (!qgl##name) { ri.Printf(PRINT_WARNING, "WARNING: OpenGL function 'gl%s' not found\n", #name); glExtFuncMissing = qtrue; }
+		QGL_ARB_occlusion_query_PROCS;
+		QGL_ARB_timer_query_PROCS;
+#undef GLE
+
+		glRefConfig.timerQuery = !glExtFuncMissing;
+		ri.Printf( PRINT_ALL, result[ glRefConfig.timerQuery ], extension );
+	}
+	else
+	{
+		ri.Printf( PRINT_ALL, result[2], extension );
+	}
 }

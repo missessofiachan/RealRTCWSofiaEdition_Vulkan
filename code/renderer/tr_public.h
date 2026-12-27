@@ -116,6 +116,7 @@ typedef struct {
 	qboolean ( *GetEntityToken )( char *buffer, int size );
 
 	void (*TakeVideoFrame)( int h, int w, byte* captureBuffer, byte *encodeBuffer, qboolean motionJpeg );
+	int64_t (*SofiaSyncGetLastGpuFrameNs)( void );
 } refexport_t;
 
 //

@@ -1099,6 +1099,7 @@ if ! in_container; then
     "${INSTALL_DIR}/renderer_sp_opengl1_x86_64.so"
     "${INSTALL_DIR}/main/"*.sp.x86_64.so
   )
+  [[ -f "${INSTALL_DIR}/renderer_sp_vulkan_x86_64.so" ]] && CHECK_BINS+=("${INSTALL_DIR}/renderer_sp_vulkan_x86_64.so")
   [[ -f "${INSTALL_DIR}/lib/libopenal.so.1" ]] && CHECK_BINS+=("${INSTALL_DIR}/lib/libopenal.so.1")
   [[ -f "${INSTALL_DIR}/lib/libsteam_api.so" ]] && CHECK_BINS+=("${INSTALL_DIR}/lib/libsteam_api.so")
 
@@ -1218,7 +1219,7 @@ REQUIRED_PKGS=(
   sdl3 libavcodec libavformat libavutil libswscale libswresample
   openal zlib ogg vorbisfile vorbis opus opusfile freetype2
 )
-REQUIRED_TOOLS=(patchelf mold cmake ninja gcc g++ make git)
+REQUIRED_TOOLS=(patchelf mold cmake ninja gcc g++ make git glslc)
 EXTRA_DNF_PKGS=()
 
 if [[ "${USE_CLANG}" -eq 1 ]]; then
@@ -1267,7 +1268,7 @@ if [[ "${NEED_INSTALL}" -eq 1 ]]; then
   DNF_PKGS=(
     SDL3-devel ffmpeg-devel openal-soft-devel zlib-devel
     libogg-devel libvorbis-devel opus-devel opusfile-devel freetype-devel
-    patchelf mold cmake ninja-build gcc gcc-c++ make git
+    patchelf mold cmake ninja-build gcc gcc-c++ make git glslc vulkan-headers
     ${EXTRA_DNF_PKGS[@]+"${EXTRA_DNF_PKGS[@]}"}
   )
   if sudo -n true 2>/dev/null; then
@@ -1589,6 +1590,7 @@ mkdir -p "${INSTALL_DIR}/main" "${INSTALL_DIR}/lib"
 
 cp -f "${BUILD_OUT}/RealRTCW.x86_64"                  "${INSTALL_DIR}/RealRTCW.x86_64"
 cp -f "${BUILD_OUT}/renderer_sp_opengl1_x86_64.so"    "${INSTALL_DIR}/renderer_sp_opengl1_x86_64.so"
+[[ -f "${BUILD_OUT}/renderer_sp_vulkan_x86_64.so" ]] && cp -f "${BUILD_OUT}/renderer_sp_vulkan_x86_64.so" "${INSTALL_DIR}/renderer_sp_vulkan_x86_64.so"
 cp -f "${BUILD_OUT}/main/cgame.sp.x86_64.so"          "${INSTALL_DIR}/main/cgame.sp.x86_64.so"
 cp -f "${BUILD_OUT}/main/qagame.sp.x86_64.so"         "${INSTALL_DIR}/main/qagame.sp.x86_64.so"
 cp -f "${BUILD_OUT}/main/ui.sp.x86_64.so"             "${INSTALL_DIR}/main/ui.sp.x86_64.so"

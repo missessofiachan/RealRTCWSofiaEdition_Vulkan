@@ -62,7 +62,7 @@ The original id Software README that accompanied the RTCW source release is pres
 
 # Sofia Edition (`vulkan-restart`)
 
-This branch is a clean rebuild from `upstream/main` with **decoupled `code/renderercommon/`** (preparing for the upcoming `renderer_vk/` Vulkan backend) and the core **Sofia Edition** systems:
+This branch is a clean rebuild from `upstream/main` with the **ET:Legacy Vulkan renderer (`code/renderer_vk/`)**, **decoupled `code/renderercommon/`**, and the core **Sofia Edition** systems:
 
 ## Sofia Edition Systems
 
@@ -87,8 +87,9 @@ This branch is a clean rebuild from `upstream/main` with **decoupled `code/rende
   - Auto-sized `com_hunkMegs` (`Com_AutoHunkMegs`, `0` = auto-size up to 2048 MB from system RAM) using `size_t` `s_hunkTotal`.
   - Auto-generated `sofia_cvars.cfg` (`Cvar_WriteSofiaVariables` / `Cvar_RegisterSofiaDefaults`) with inline descriptions for every live Sofia CVar (zero dead CVars).
   - Default-on `com_sofia_profiler` (`sofia_perf.log`, `sofia_prof`, `sofia_stalls`, `scr_update`/`render_endframe` zones in `cl_scrn.c`, Perfetto trace export via `sofia_prof_dump`).
-- **Renderer & Vulkan Roadmap:**
-  - Upstream `opengl1` (`renderer_sp_opengl1_x86_64.so`) + decoupled `code/renderercommon/` (`tr_common.h`, `tr_font.c`, `tr_image_*.c`, `tr_noise.c`) ready for `renderer_vk/` Vulkan backend development.
+- **Renderer & Vulkan Backend (`code/renderer_vk/`, `code/sdl/sdl_vkimp.c`):**
+  - **Vulkan Default (`cl_renderer "vulkan"`):** Dynamically loaded via SDL3 (`SDL_Vulkan_LoadLibrary`, `SDL_WINDOW_VULKAN`, Wayland HiDPI `SDL_GetWindowSizeInPixels`), with 32 GLSL shaders compiled to SPIR-V via `glslc` and embedded at build time, plus Vulkan GPU timestamp queries for `sofia_profiler`.
+  - **OpenGL1 Fallback (`cl_renderer "opengl1"`):** Upstream `renderer_sp_opengl1_x86_64.so` coexists cleanly and is used automatically if Vulkan fails to load.
 
 ---
 
