@@ -33,7 +33,7 @@ vec3 ViewPos(vec2 uv, float z)
 
 void main()
 {
-	ivec2 fullC = ivec2(gl_FragCoord.xy) * 2;
+	ivec2 fullC = ivec2(gl_FragCoord.xy) * 4;
 	float d0    = FetchDepth(fullC);
 
 	// Skybox (depth == 0.0) or RF_DEPTHHACK viewmodel (depth >= 0.70): no AO
@@ -74,9 +74,9 @@ void main()
 	float angle   = ign * 6.2831853;
 
 	float occ = 0.0;
-	for (int i = 0; i < 12; i++)
+	for (int i = 0; i < 8; i++)
 	{
-		float r     = sqrt((float(i) + 0.5) / 12.0) * screenR;
+		float r     = sqrt((float(i) + 0.5) / 8.0) * screenR;
 		float theta = angle + float(i) * 2.3999632;
 		vec2  suv   = uv0 + vec2(cos(theta), sin(theta)) * r;
 		ivec2 sc    = ivec2(suv * pc.params.zw);
@@ -94,9 +94,9 @@ void main()
 		float ndotv = dot(N, v / max(dist, 1e-4));
 		float range = smoothstep(radius, radius * 0.15, dist);
 
-		occ += max(ndotv - 0.12, 0.0) * range;
+		occ += max(ndotv - 0.10, 0.0) * range;
 	}
 
-	float ao = clamp(1.0 - (occ / 12.0) * pc.params.y * 1.8, 0.25, 1.0);
+	float ao = clamp(1.0 - (occ / 8.0) * pc.params.y * 2.4, 0.20, 1.0);
 	outSSAO  = vec4(ao, z0, 0.0, 1.0);
 }

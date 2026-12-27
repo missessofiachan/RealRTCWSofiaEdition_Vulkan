@@ -411,9 +411,9 @@ void R_Register(void)
 	r_bloom           = ri.Cvar_Get("r_bloom", "1", CVAR_ARCHIVE);
 	r_bloom_threshold = ri.Cvar_Get("r_bloom_threshold", "0.95", CVAR_ARCHIVE);
 	r_bloom_intensity = ri.Cvar_Get("r_bloom_intensity", "0.25", CVAR_ARCHIVE);
-	r_ssao            = ri.Cvar_Get("r_ssao", "1", CVAR_ARCHIVE);
-	r_ssao_intensity  = ri.Cvar_Get("r_ssao_intensity", "0.75", CVAR_ARCHIVE);
-	r_ssao_radius     = ri.Cvar_Get("r_ssao_radius", "24.0", CVAR_ARCHIVE);
+	r_ssao            = ri.Cvar_Get("r_ssao", "0", CVAR_ARCHIVE);
+	r_ssao_intensity  = ri.Cvar_Get("r_ssao_intensity", "1.0", CVAR_ARCHIVE);
+	r_ssao_radius     = ri.Cvar_Get("r_ssao_radius", "32.0", CVAR_ARCHIVE);
 	r_dlightMode      = ri.Cvar_Get("r_dlightMode", "1", CVAR_ARCHIVE);
 	r_rtShadows       = ri.Cvar_Get("r_rtShadows", "0", CVAR_ARCHIVE);
 

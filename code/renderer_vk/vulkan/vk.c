@@ -3306,8 +3306,8 @@ static qboolean VK_CreatePresentResources(void)
 		int                      si;
 		qboolean                 ssaoOk = qtrue;
 
-		vk.ssaoExtent.width  = (vk.sceneExtent.width > 1) ? (vk.sceneExtent.width / 2) : 1;
-		vk.ssaoExtent.height = (vk.sceneExtent.height > 1) ? (vk.sceneExtent.height / 2) : 1;
+		vk.ssaoExtent.width  = (vk.sceneExtent.width >= 4) ? (vk.sceneExtent.width / 4) : 1;
+		vk.ssaoExtent.height = (vk.sceneExtent.height >= 4) ? (vk.sceneExtent.height / 4) : 1;
 
 		Com_Memset(&ssaoAtt, 0, sizeof(ssaoAtt));
 		ssaoAtt.format         = VK_FORMAT_R16G16_SFLOAT;
@@ -11387,15 +11387,65 @@ void VK_ApplySSAO(void)
 	VK_FlushWorldBatch();
 	VK_FlushModelBatch();
 
+	vkCmdEndRenderPass(vk.commandBuffer);
+
 	if (!vk.softDepthCopied)
 	{
-		if (!VK_SoftDepthCopy())
-		{
-			return;
-		}
-	}
+		VkImageMemoryBarrier barriers[2];
+		VkImageCopy          region;
 
-	vkCmdEndRenderPass(vk.commandBuffer);
+		Com_Memset(barriers, 0, sizeof(barriers));
+		barriers[0].sType                       = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+		barriers[0].srcAccessMask               = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+		barriers[0].dstAccessMask               = VK_ACCESS_TRANSFER_READ_BIT;
+		barriers[0].oldLayout                   = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+		barriers[0].newLayout                   = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+		barriers[0].srcQueueFamilyIndex         = VK_QUEUE_FAMILY_IGNORED;
+		barriers[0].dstQueueFamilyIndex         = VK_QUEUE_FAMILY_IGNORED;
+		barriers[0].image                       = vk.depthImage;
+		barriers[0].subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT | (vk.depthHasStencil ? VK_IMAGE_ASPECT_STENCIL_BIT : 0);
+		barriers[0].subresourceRange.levelCount = 1;
+		barriers[0].subresourceRange.layerCount = 1;
+
+		barriers[1]                             = barriers[0];
+		barriers[1].srcAccessMask               = VK_ACCESS_SHADER_READ_BIT;
+		barriers[1].dstAccessMask               = VK_ACCESS_TRANSFER_WRITE_BIT;
+		barriers[1].oldLayout                   = VK_IMAGE_LAYOUT_UNDEFINED;
+		barriers[1].newLayout                   = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+		barriers[1].image                       = vk.softDepthImage;
+		barriers[1].subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+
+		vkCmdPipelineBarrier(vk.commandBuffer,
+		                     VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+		                     VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 2, barriers);
+
+		Com_Memset(&region, 0, sizeof(region));
+		region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+		region.srcSubresource.layerCount = 1;
+		region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+		region.dstSubresource.layerCount = 1;
+		region.extent.width              = vk.sceneExtent.width;
+		region.extent.height             = vk.sceneExtent.height;
+		region.extent.depth              = 1;
+
+		vkCmdCopyImage(vk.commandBuffer, vk.depthImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+		               vk.softDepthImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+
+		barriers[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+		barriers[0].dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+		barriers[0].oldLayout     = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+		barriers[0].newLayout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+		barriers[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+		barriers[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+		barriers[1].oldLayout     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+		barriers[1].newLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+		vkCmdPipelineBarrier(vk.commandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
+		                     VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+		                     0, 0, NULL, 0, NULL, 2, barriers);
+
+		vk.softDepthCopied = qtrue;
+	}
 
 	Com_Memset(&viewport, 0, sizeof(viewport));
 	viewport.width    = (float)vk.ssaoExtent.width;
@@ -11422,8 +11472,8 @@ void VK_ApplySSAO(void)
 	push[1] = vk.projMatrix[10];
 	push[2] = (vk.projMatrix[0] != 0.0f) ? (1.0f / fabsf(vk.projMatrix[0])) : 1.0f;
 	push[3] = (vk.projMatrix[5] != 0.0f) ? (1.0f / fabsf(vk.projMatrix[5])) : 1.0f;
-	push[4] = (r_ssao_radius && r_ssao_radius->value > 1.0f) ? r_ssao_radius->value : 24.0f;
-	push[5] = (r_ssao_intensity && r_ssao_intensity->value >= 0.0f) ? r_ssao_intensity->value : 0.75f;
+	push[4] = (r_ssao_radius && r_ssao_radius->value > 1.0f) ? r_ssao_radius->value : 32.0f;
+	push[5] = (r_ssao_intensity && r_ssao_intensity->value >= 0.0f) ? r_ssao_intensity->value : 1.0f;
 	push[6] = (float)vk.sceneExtent.width;
 	push[7] = (float)vk.sceneExtent.height;
 	vkCmdPushConstants(vk.commandBuffer, vk.ssaoPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), push);
