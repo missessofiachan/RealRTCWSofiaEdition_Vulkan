@@ -17,3 +17,21 @@
     - Add a dedicated depth-only shadow map pass rendering `MDS` characters, `MD3`/`MDC` world props, and static world occluders from the map's sun/lightgrid direction (plus optional local dlight shadows).
     - Sample with PCF (Percentage-Closer Filtering) in the world/model fragment shaders so NPCs and props cast soft, grounded shadows onto floors and walls without stencil volume artifacts.
     - Exclude `RF_DEPTHHACK` first-person viewmodels from casting shadows onto world geometry.
+
+- [ ] **Per-Pixel Dynamic Lights on Models & Weapons (`r_dlightMode 2`)**
+  - Extend per-pixel radial HDR dynamic lighting (`r_dlightMode`) to `MD3`, `MDC`, and `MDS` entities (`tr3d_md3*.vert` / `tr3d_skin*.vert` + fragment shaders) so torchlight, muzzle flashes, and explosions wrap smoothly across viewmodels, weapons, and NPCs.
+
+- [ ] **Filmic Tone Mapping (`r_tonemap`: ACES / AgX)**
+  - Add optional filmic tonemapping in `gamma.frag.glsl` paired with the 16-bit HDR scene target (`r_hdr 1`) and Bloom (`r_bloom 1`) so bright flamethrower blasts, explosions, and sunlit snow roll off smoothly without hard-clipping to flat white.
+
+- [ ] **Normal & Specular Mapping for Stone, Metal & Weapons**
+  - Support optional `*_n` normal maps (or auto-derived micro-normals from albedo at load time) combined with `r_dlightMode` so castle stonework, metal doors, and weapon barrels catch crisp directional highlights.
+
+- [ ] **Enhanced Water & Wet Surface Reflections (Fresnel + Ripples / SSR)**
+  - Add animated surface ripples, Fresnel sky/environment reflections, and depth-based water absorption/clarity (reusing `vk.softDepthImage`) for canals, crypt water, and rain-slicked floors.
+
+- [ ] **Screen-Space Light Shafts (God Rays)**
+  - Add a lightweight half-res radial scatter pass using the reversed-Z depth buffer and map sun/window light directions for atmospheric beams in castle halls, crypts, and courtyards.
+
+- [ ] **Heat-Haze & Underwater Distortion**
+  - Add subtle screen-space refraction in `gamma.frag.glsl` when underwater or near active fire/flamethrower effects with zero extra geometry passes.
