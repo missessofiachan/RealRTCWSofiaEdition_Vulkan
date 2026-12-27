@@ -143,3 +143,4 @@ Key environment variables: `REALRTCW_INSTALL_DIR`, `REALRTCW_DISTROBOX`, `REALRT
 ### Documentation
 - [docs/SOFIA_CVARS.md](docs/SOFIA_CVARS.md): Live Sofia CVar reference.
 - [docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md](docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md): Porting guide for Audio, Ballistics, AI/Stealth, and Discord.
+- [docs/TODO.md](docs/TODO.md): Planned improvements and backlog.
