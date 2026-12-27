@@ -56,6 +56,8 @@ layout(location = 0) out vec2 fragUV;
 layout(location = 1) out vec4 fragColor;
 layout(location = 2) out float fragFogDepth;
 layout(location = 3) out vec3 fragEyePos;
+layout(location = 4) out vec3 fragModelPos;
+layout(location = 5) out vec3 fragModelNormal;
 
 float QRsqrt(float f)
 {
@@ -127,6 +129,8 @@ void main()
 
 	gl_Position  = pc.mvp * vec4(pos, 1.0);
 	fragColor    = vec4(light / 255.0, pc.lightDir.w);
-	fragEyePos   = (pc.modelView * vec4(pos, 1.0)).xyz;
-	fragFogDepth = -fragEyePos.z;
+	fragEyePos      = (pc.modelView * vec4(pos, 1.0)).xyz;
+	fragFogDepth    = -fragEyePos.z;
+	fragModelPos    = pos;
+	fragModelNormal = normal;
 }

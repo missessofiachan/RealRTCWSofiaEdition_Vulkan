@@ -22,7 +22,7 @@
     - Sample with PCF (Percentage-Closer Filtering) in the world/model fragment shaders so NPCs and props cast soft, grounded shadows onto floors and walls without stencil volume artifacts.
     - Exclude `RF_DEPTHHACK` first-person viewmodels from casting shadows onto world geometry.
 
-- [ ] **Per-Pixel Dynamic Lights on Models & Weapons (`r_dlightMode 2`)**
+- [x] **Per-Pixel Dynamic Lights on Models & Weapons (`r_dlightMode 2`)** — implemented in `tr3d_model_dlight.frag.glsl` for `MDS`, `MD3`, and `MDC` entities (`r_dlightMode 2` default on).
   - Extend per-pixel radial HDR dynamic lighting (`r_dlightMode`) to `MD3`, `MDC`, and `MDS` entities (`tr3d_md3*.vert` / `tr3d_skin*.vert` + fragment shaders) so torchlight, muzzle flashes, and explosions wrap smoothly across viewmodels, weapons, and NPCs.
 
 - [ ] **Filmic Tone Mapping (`r_tonemap`: ACES / AgX)**

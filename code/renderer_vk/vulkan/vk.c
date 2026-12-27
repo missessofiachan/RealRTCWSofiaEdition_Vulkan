@@ -169,6 +169,8 @@ typedef struct
 #define VK_VERTS_FOLIAGE_FOG      14 // as VK_VERTS_FOLIAGE, fog pass: fog texcoords from push constants (tr3d_foliage_fog.vert)
 #define VK_VERTS_SOFT             15 // as VK_VERTS_ARENA, soft particles: tr3d_soft(_ms).frag, the view's depth in set 1
 #define VK_VERTS_STATIC_DLIGHT_RT 16 // static buffer, lightmapped, dlight + hardware RT shadows (uTlas in set 3)
+#define VK_VERTS_SKIN_DLIGHT      17 // skin buffer + per-pixel radial dlights (tr3d_model_dlight.frag)
+#define VK_VERTS_MD3_DLIGHT       18 // mesh buffer + per-pixel radial dlights (tr3d_model_dlight.frag)
 #define VK_VERTS_MD3              7 // mesh buffer: frame, oldframe (md3XyzNormal_t), texcoords, MDC compressed frame, oldframe; tr3d_md3.vert, normal tables in set 1
 
 // MD3/MDC frames + texcoords + triangles of every loaded model (VK_WriteMeshData)
@@ -766,6 +768,7 @@ typedef struct
 	VkDescriptorSet                               tlasSet;
 	VkPipelineLayout                              staticDlightRTPipelineLayout;
 	VkShaderModule                                sceneLMDlightRTFragModule;
+	VkShaderModule                                sceneModelDlightFragModule;
 	VkBuffer                                      worldBlasBuffer;
 	VkDeviceMemory                                worldBlasMemory;
 	VkAccelerationStructureKHR                    worldBlas;
@@ -5773,6 +5776,7 @@ static qboolean VK_CreateScenePipelineLayouts(void)
 
 	vk.sceneLMStaticDlightVertModule = VK_CreateShaderModule("tr3d_lm_static_dlight.vert");
 	vk.sceneLMDlightFragModule       = VK_CreateShaderModule("tr3d_lm_dlight.frag");
+	vk.sceneModelDlightFragModule    = VK_CreateShaderModule("tr3d_model_dlight.frag");
 	vk.scene2StageVertModule         = VK_CreateShaderModule("tr3d_2stage.vert");
 	vk.scene2StageFragModule         = VK_CreateShaderModule("tr3d_2stage.frag");
 	vk.sceneSoftFragModule           = VK_CreateShaderModule("tr3d_soft.frag");
@@ -5947,7 +5951,7 @@ static VkPipeline VK_CreateScenePipelineVariant(unsigned long stateBits, int cul
 	{
 		stages[0].module = vk.sceneDiffuseVertModule;
 	}
-	else if (vertexSource == VK_VERTS_SKIN)
+	else if (vertexSource == VK_VERTS_SKIN || vertexSource == VK_VERTS_SKIN_DLIGHT)
 	{
 		stages[0].module = vk.sceneSkinVertModule;
 	}
@@ -5955,7 +5959,7 @@ static VkPipeline VK_CreateScenePipelineVariant(unsigned long stateBits, int cul
 	{
 		stages[0].module = vk.sceneSkinBLVertModule;
 	}
-	else if (vertexSource == VK_VERTS_MD3)
+	else if (vertexSource == VK_VERTS_MD3 || vertexSource == VK_VERTS_MD3_DLIGHT)
 	{
 		stages[0].module = vk.sceneMD3VertModule;
 	}
@@ -5999,6 +6003,7 @@ static VkPipeline VK_CreateScenePipelineVariant(unsigned long stateBits, int cul
 	stages[1].sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
 	stages[1].stage  = VK_SHADER_STAGE_FRAGMENT_BIT;
 	stages[1].module = (vertexSource == VK_VERTS_SOFT) ? ((vk.sampleCount != VK_SAMPLE_COUNT_1_BIT) ? vk.sceneSoftMSFragModule : vk.sceneSoftFragModule) :
+	                   (vertexSource == VK_VERTS_SKIN_DLIGHT || vertexSource == VK_VERTS_MD3_DLIGHT) ? vk.sceneModelDlightFragModule :
 	                   (vertexSource == VK_VERTS_STATIC_DLIGHT_RT) ? vk.sceneLMDlightRTFragModule :
 	                   (vertexSource == VK_VERTS_STATIC_DLIGHT) ? vk.sceneLMDlightFragModule :
 	                   (vertexSource == VK_VERTS_TWOSTAGE) ? vk.scene2StageFragModule :
@@ -6101,7 +6106,7 @@ static VkPipeline VK_CreateScenePipelineVariant(unsigned long stateBits, int cul
 		vertexAttributes[4].offset   = offsetof(vk3DVertex2_t, color1);
 		attributeCount               = 5;
 	}
-	else if (vertexSource == VK_VERTS_SKIN || vertexSource == VK_VERTS_SKIN_BL)
+	else if (vertexSource == VK_VERTS_SKIN || vertexSource == VK_VERTS_SKIN_BL || vertexSource == VK_VERTS_SKIN_DLIGHT)
 	{
 		vertexBindings[0].stride = sizeof(vkSkinVertex_t);
 
@@ -6342,7 +6347,8 @@ static VkPipeline VK_CreateScenePipelineVariant(unsigned long stateBits, int cul
 	pipelineInfo.pDepthStencilState  = &depthStencil;
 	pipelineInfo.pColorBlendState    = &colorBlending;
 	pipelineInfo.pDynamicState       = &dynamicState;
-	pipelineInfo.layout              = (vertexSource == VK_VERTS_SKIN || vertexSource == VK_VERTS_MD3 ||
+	pipelineInfo.layout              = (vertexSource == VK_VERTS_SKIN || vertexSource == VK_VERTS_SKIN_DLIGHT ||
+	                                    vertexSource == VK_VERTS_MD3 || vertexSource == VK_VERTS_MD3_DLIGHT ||
 	                                    vertexSource == VK_VERTS_FOLIAGE || vertexSource == VK_VERTS_FOLIAGE_FOG) ? vk.skinPipelineLayout :
 	                                   (vertexSource == VK_VERTS_MD3_BL || vertexSource == VK_VERTS_SKIN_BL) ? vk.sceneMD3BLPipelineLayout :
 	                                   (vertexSource == VK_VERTS_STATIC_DLIGHT_RT) ? vk.staticDlightRTPipelineLayout :
@@ -7755,6 +7761,10 @@ void VK_Shutdown(void)
 		if (vk.sceneLMDlightFragModule != VK_NULL_HANDLE)
 		{
 			vkDestroyShaderModule(vk.device, vk.sceneLMDlightFragModule, NULL);
+		}
+		if (vk.sceneModelDlightFragModule != VK_NULL_HANDLE)
+		{
+			vkDestroyShaderModule(vk.device, vk.sceneModelDlightFragModule, NULL);
 		}
 		if (vk.scene2StageVertModule != VK_NULL_HANDLE)
 		{
@@ -10910,6 +10920,84 @@ static void VK_SkinStageColor(const shaderStage_t *stage, float *pushConstants)
  * buffer, indexes already in the scene index arena, the surface's bones as
  * set 1 at its dynamic offset in the bone arena.
  */
+static qboolean VK_UploadModelDlights(const shaderCommands_t *input, unsigned long stateBits, float alphaTestY, unsigned int *outEnvOffset)
+{
+	int   l, count = 0;
+	float *dst;
+
+	if (!r_dlightMode || r_dlightMode->integer < 2 || backEnd.refdef.num_dlights <= 0 ||
+	    alphaTestY >= 1.5f || (stateBits & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS)) ||
+	    vk.sceneModelDlightFragModule == VK_NULL_HANDLE)
+	{
+		return qfalse;
+	}
+
+	for (l = 0; l < backEnd.refdef.num_dlights && count < 16; l++)
+	{
+		const dlight_t *dl  = &backEnd.refdef.dlights[l];
+		float          maxR = dl->radius + 256.0f;
+
+		if (dl->radius <= 0.0f)
+		{
+			continue;
+		}
+		if (VectorLengthSquared(dl->transformed) > maxR * maxR)
+		{
+			continue;
+		}
+		count++;
+	}
+
+	if (count == 0)
+	{
+		return qfalse;
+	}
+
+	dst = VK_AllocUniforms((VkDeviceSize)(12 + 4 + count * 8) * sizeof(float), outEnvOffset);
+	if (!dst)
+	{
+		return qfalse;
+	}
+
+	if (alphaTestY > 0.5f && vk.boneArenaMapped)
+	{
+		Com_Memcpy(dst, (const byte *)vk.boneArenaMapped + input->vkEnvOffset, 12 * sizeof(float));
+	}
+	else
+	{
+		Com_Memset(dst, 0, 12 * sizeof(float));
+	}
+	dst   += 12;
+	dst[0] = (float)count;
+	dst[1] = 0.0f;
+	dst[2] = 0.0f;
+	dst[3] = 0.0f;
+	dst   += 4;
+
+	for (l = 0; l < backEnd.refdef.num_dlights && count > 0; l++)
+	{
+		const dlight_t *dl  = &backEnd.refdef.dlights[l];
+		float          maxR = dl->radius + 256.0f;
+
+		if (dl->radius <= 0.0f || VectorLengthSquared(dl->transformed) > maxR * maxR)
+		{
+			continue;
+		}
+		dst[0] = dl->transformed[0];
+		dst[1] = dl->transformed[1];
+		dst[2] = dl->transformed[2];
+		dst[3] = dl->radius;
+		dst[4] = dl->color[0];
+		dst[5] = dl->color[1];
+		dst[6] = dl->color[2];
+		dst[7] = dl->intensity;
+		dst   += 8;
+		count--;
+	}
+
+	return qtrue;
+}
+
 static void VK_Draw3DSkinned(shaderCommands_t *input, const image_t *image, unsigned long stateBits, int cullType)
 {
 	VkDescriptorSet descriptorSet = (VkDescriptorSet)image->vkDescriptorSet;
@@ -10917,6 +11005,8 @@ static void VK_Draw3DSkinned(shaderCommands_t *input, const image_t *image, unsi
 	VkPipeline      pipeline;
 	VkDescriptorSet sets[3];
 	uint32_t        dynOffsets[2];
+	unsigned int    envOffset = input->vkEnvOffset;
+	qboolean        useDlight;
 
 	if (vk.skinBuffer == VK_NULL_HANDLE || input->numIndexes == 0)
 	{
@@ -10927,8 +11017,10 @@ static void VK_Draw3DSkinned(shaderCommands_t *input, const image_t *image, unsi
 	VK_SkinStageColor(input->vkStage, pushConstants);
 	pushConstants[60] = pushConstants[61] = pushConstants[62] = pushConstants[63] = 0.0f; // no frame interpolation
 
+	useDlight = VK_UploadModelDlights(input, stateBits, pushConstants[33], &envOffset);
+
 	// merge into a multi-draw (bindless textures, bones read in the shader)
-	if (vk.modelBatch && r_vkModelBatch->integer)
+	if (!useDlight && vk.modelBatch && r_vkModelBatch->integer)
 	{
 		uint32_t ofs[4];
 
@@ -10942,7 +11034,8 @@ static void VK_Draw3DSkinned(shaderCommands_t *input, const image_t *image, unsi
 		}
 	}
 
-	pipeline = VK_GetScenePipelineEx(stateBits, VK_MirrorCullType(cullType), qfalse, VK_ShaderPolygonOffset(input), VK_SPECIAL_NONE, VK_VERTS_SKIN);
+	pipeline = VK_GetScenePipelineEx(stateBits, VK_MirrorCullType(cullType), qfalse, VK_ShaderPolygonOffset(input), VK_SPECIAL_NONE,
+	                                 useDlight ? VK_VERTS_SKIN_DLIGHT : VK_VERTS_SKIN);
 	if (pipeline == VK_NULL_HANDLE)
 	{
 		return;
@@ -10958,7 +11051,7 @@ static void VK_Draw3DSkinned(shaderCommands_t *input, const image_t *image, unsi
 	sets[1]       = vk.boneSet;
 	sets[2]       = vk.boneSet;
 	dynOffsets[0] = input->vkSkinBoneOffset;
-	dynOffsets[1] = input->vkEnvOffset;
+	dynOffsets[1] = envOffset;
 	vkCmdBindDescriptorSets(vk.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vk.skinPipelineLayout, 0, 3, sets, 2, dynOffsets);
 	vk.boundSetLayout = VK_NULL_HANDLE;
 	vk.boundSetCount  = 0;
@@ -10985,6 +11078,8 @@ static void VK_Draw3DMesh(shaderCommands_t *input, const image_t *image, unsigne
 	uint32_t        dynOffsets[2];
 	VkBuffer        buffers[5];
 	VkDeviceSize    offsets[5];
+	unsigned int    envOffset = input->vkEnvOffset;
+	qboolean        useDlight;
 
 	if (vk.meshBuffer == VK_NULL_HANDLE || input->numIndexes == 0)
 	{
@@ -11022,8 +11117,10 @@ static void VK_Draw3DMesh(shaderCommands_t *input, const image_t *image, unsigne
 	pushConstants[62] = input->vkMeshLerp[2];
 	pushConstants[63] = input->vkMeshLerp[3];
 
+	useDlight = VK_UploadModelDlights(input, stateBits, pushConstants[33], &envOffset);
+
 	// merge into a multi-draw (bindless textures, frames read in the shader)
-	if (vk.modelBatch && r_vkModelBatch->integer)
+	if (!useDlight && vk.modelBatch && r_vkModelBatch->integer)
 	{
 		uint32_t ofs[4];
 
@@ -11040,7 +11137,8 @@ static void VK_Draw3DMesh(shaderCommands_t *input, const image_t *image, unsigne
 		}
 	}
 
-	pipeline = VK_GetScenePipelineEx(stateBits, VK_MirrorCullType(cullType), qfalse, VK_ShaderPolygonOffset(input), VK_SPECIAL_NONE, VK_VERTS_MD3);
+	pipeline = VK_GetScenePipelineEx(stateBits, VK_MirrorCullType(cullType), qfalse, VK_ShaderPolygonOffset(input), VK_SPECIAL_NONE,
+	                                 useDlight ? VK_VERTS_MD3_DLIGHT : VK_VERTS_MD3);
 	if (pipeline == VK_NULL_HANDLE)
 	{
 		return;
@@ -11055,7 +11153,7 @@ static void VK_Draw3DMesh(shaderCommands_t *input, const image_t *image, unsigne
 	sets[1]       = vk.boneSet;
 	sets[2]       = vk.boneSet;
 	dynOffsets[0] = vk.meshTablesOffset;
-	dynOffsets[1] = input->vkEnvOffset;
+	dynOffsets[1] = envOffset;
 	vkCmdBindDescriptorSets(vk.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vk.skinPipelineLayout, 0, 3, sets, 2, dynOffsets);
 	vk.boundSetLayout = VK_NULL_HANDLE;
 	vk.boundSetCount  = 0;

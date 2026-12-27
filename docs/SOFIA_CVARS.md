@@ -137,7 +137,7 @@ This file lists **only** the live CVars active on the `vulkan-restart` branch.
 | `r_bloom` | `1` | `0` / `1` | Native Vulkan quarter-res bloom post-processing (`CVAR_ARCHIVE`). |
 | `r_bloom_threshold` | `0.95` | `0.1` – `4.0` | Brightness threshold for Vulkan bloom extraction (`CVAR_ARCHIVE`). |
 | `r_bloom_intensity` | `0.25` | `0.0` – `2.0` | Vulkan bloom composite intensity (`CVAR_ARCHIVE`). |
-| `r_dlightMode` | `1` | `0` / `1` | `0` = classic per-vertex box dlights, `1` = smooth per-pixel radial HDR dlights in Vulkan (`CVAR_ARCHIVE`). |
+| `r_dlightMode` | `2` | `0` / `1` / `2` | `0` = classic per-vertex box dlights, `1` = smooth per-pixel radial HDR world dlights, `2` = world + `MDS`/`MD3`/`MDC` models & weapons (`CVAR_ARCHIVE`). |
 | `r_rtShadows` | `0` | `0` / `1` / `2` | `0` = off, `1` = 1-ray crisp hardware ray-traced dynamic light shadows, `2` = 4-ray soft penumbra RT shadows via `VK_KHR_ray_query` (`CVAR_ARCHIVE`). |
 | `cg_shadows` | `1` | `0` - `3` | `0` = off, `1` = blob, `2` = stencil shadow volumes for `MDS` NPCs & `MD3`/`MDC` props, `3` = projection shadows (`CVAR_ARCHIVE`). |
 | `r_ssao` | `0` | `0` - `3` | `0` = off, `1` = low (quarter-res, 8 taps), `2` = med (half-res, 12 taps), `3` = high (full-res, 16 taps) SSAO (`CVAR_ARCHIVE`, `vid_restart` between 1/2/3). |
