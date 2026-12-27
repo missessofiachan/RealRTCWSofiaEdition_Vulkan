@@ -2,7 +2,7 @@
 
 **RealRTCW** is a community-driven single-player overhaul for **Return to Castle Wolfenstein**, built on top of the original **iortcw** and **rtcw-sp** source code.
 
-The project focuses on modernizing the engine, expanding gameplay systems, and improving overall stability and quality of life—while staying true to the original RTCW experience.
+The project focuses on modernizing the engine, expanding gameplay systems, and improving overall stability and quality of life, while staying true to the original RTCW experience.
 
 ---
 
@@ -141,5 +141,5 @@ Key environment variables: `REALRTCW_INSTALL_DIR`, `REALRTCW_DISTROBOX`, `REALRT
 *(Optional with MangoHud to verify Vulkan HUD: `mangohud ./launcher # %command%`)*
 
 ### Documentation
-- [docs/SOFIA_CVARS.md](docs/SOFIA_CVARS.md) — Live Sofia CVar reference.
-- [docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md](docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md) — In-depth porting guide for Audio, Ballistics, AI/Stealth, and Discord.
+- [docs/SOFIA_CVARS.md](docs/SOFIA_CVARS.md): Live Sofia CVar reference.
+- [docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md](docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md): Porting guide for Audio, Ballistics, AI/Stealth, and Discord.
