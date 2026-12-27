@@ -84,6 +84,33 @@ static void AICast_SurvivalNoteSpawnThisFrame( void ) {
 
 /*
 ============
+AICast_SurvivalCountAliveEnemies
+============
+*/
+static int AICast_SurvivalCountAliveEnemies( void ) {
+	int i, alive = 0;
+
+	for ( i = 0; i < level.num_entities; i++ ) {
+		gentity_t *e = &g_entities[i];
+		cast_state_t *ecs;
+
+		if ( !e->inuse || !e->client || !( e->r.svFlags & SVF_CASTAI ) || e->aiTeam == 1 ) {
+			continue;
+		}
+		if ( !e->r.linked || e->aiInactive || e->health <= 0 || ( e->client->ps.eFlags & EF_DEAD ) ) {
+			continue;
+		}
+		ecs = AICast_GetCastState( e->s.number );
+		if ( ecs && ( ecs->aiFlags & AIFL_WAITINGTOSPAWN ) ) {
+			continue;
+		}
+		alive++;
+	}
+	return alive;
+}
+
+/*
+============
 AICast_InitSurvival
 ============
 */
@@ -206,7 +233,7 @@ void AIChar_AIScript_AlertEntity_Survival( gentity_t *ent ) {
 	}
 
     
-	   if ( (ent->aiTeam != 1 && svParams.spawnedThisWave >= svParams.killCountRequirement) ||
+	   if ( (ent->aiTeam != 1 && (svParams.waveKillCount + AICast_SurvivalCountAliveEnemies()) >= svParams.killCountRequirement) ||
 		    svParams.activeAI[ent->aiCharacter] >= svParams.maxActiveAI[ent->aiCharacter] ||
 		    !svParams.waveInProgress )  { 
 		cs->aiFlags |= AIFL_WAITINGTOSPAWN;
@@ -1536,19 +1563,9 @@ void AICast_CheckSurvivalProgression(gentity_t *attacker) {
 
 	if (svParams.waveKillCount < svParams.killCountRequirement)
 	{
-		int enemiesAlive = 0;
-		for (int i = 0; i < level.num_entities; i++)
-		{
-			gentity_t *ent = &g_entities[i];
-			if (!ent->inuse || !ent->client || ent->aiTeam == 1)
-				continue;
-			if (!(ent->client->ps.eFlags & EF_DEAD))
-			{
-				enemiesAlive++;
-			}
-		}
+		int enemiesAlive = AICast_SurvivalCountAliveEnemies();
 
-		if (enemiesAlive == 0)
+		if (enemiesAlive == 0 && svParams.spawnedThisWave >= svParams.killCountRequirement)
 		{
 			Com_Printf("^1[AI_SURVIVE] ERROR: No enemies alive but wave not complete (%d/%d kills)\n",
 					   svParams.waveKillCount, svParams.killCountRequirement);
@@ -1689,7 +1706,7 @@ void AICast_SurvivalRespawn(gentity_t *ent, cast_state_t *cs) {
    gentity_t *player;
    vec3_t spawn_origin, spawn_angles;
 
-   if (ent->aiTeam != 1 && (svParams.spawnedThisWave >= svParams.killCountRequirement || !svParams.waveInProgress))
+   if (ent->aiTeam != 1 && ((svParams.waveKillCount + AICast_SurvivalCountAliveEnemies()) >= svParams.killCountRequirement || !svParams.waveInProgress))
    {
 	   return;
    }
