@@ -54,6 +54,8 @@ extern cvar_t *r_displayRefresh;
 qboolean R_GetModeInfo( int *width, int *height, float *windowAspect, int mode );
 
 static SDL_Window *SDL_vkWindow = NULL;
+static int        vkimp_winW    = 0;
+static int        vkimp_winH    = 0;
 static qboolean    s_vkLibLoaded = qfalse;
 
 static cvar_t *r_allowResize;
@@ -337,6 +339,8 @@ qboolean VKimp_Init( void )
 
 	glConfig.vidWidth         = pixelW;
 	glConfig.vidHeight        = pixelH;
+	vkimp_winW                = pixelW;
+	vkimp_winH                = pixelH;
 	glConfig.windowAspect     = (float)pixelW / (float)pixelH;
 	glConfig.displayFrequency = desktopMode ? (int)desktopMode->refresh_rate : 0;
 	glConfig.isFullscreen     = fullscreen;
@@ -363,12 +367,18 @@ void VKimp_EndFrame( void )
 
 	if ( !VKimp_IsMinimized() && VKimp_GetWindowPixelSize( &w, &h ) )
 	{
-		if ( ( w != glConfig.vidWidth || h != glConfig.vidHeight ) && w > 0 && h > 0 )
+		if ( ( w != vkimp_winW || h != vkimp_winH ) && w > 0 && h > 0 )
 		{
-			glConfig.vidWidth     = w;
-			glConfig.vidHeight    = h;
+			extern cvar_t *r_scale;
+			float         scale = ( r_scale && r_scale->value > 0.0f ) ? Com_Clamp( 0.2f, 4.0f, r_scale->value ) : 1.0f;
+
+			vkimp_winW            = w;
+			vkimp_winH            = h;
+			glConfig.vidWidth     = (int)( w * scale );
+			glConfig.vidHeight    = (int)( h * scale );
 			glConfig.windowAspect = (float)w / (float)h;
 			VK_ResizeSwapchain( w, h );
+			VK_SetSceneSize( glConfig.vidWidth, glConfig.vidHeight );
 		}
 	}
 
