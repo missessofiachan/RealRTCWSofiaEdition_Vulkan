@@ -3903,7 +3903,7 @@ void R_ShaderList_f(void)
 
 // optimized shader loading
 
-#define MAX_SHADER_STRING_POINTERS  100000
+#define MAX_SHADER_STRING_POINTERS  1000000
 shaderStringPointer_t shaderStringPointerList[MAX_SHADER_STRING_POINTERS];
 
 /**
@@ -3973,17 +3973,15 @@ static void BuildShaderChecksumLookup(void)
  */
 static void ScanAndLoadShaderFiles(void)
 {
-	char filename[MAX_QPATH];
-	char **shaderFiles;
-	char *buffers[MAX_SHADER_FILES];
-	int  buffersize[MAX_SHADER_FILES];
-	char *p = NULL;
-	int  numShaders;
-	int  i;
-	long sum = 0;
-
-	Com_Memset(buffers, 0, sizeof(buffers));
-	Com_Memset(buffersize, 0, sizeof(buffersize));
+	char     filename[MAX_QPATH];
+	char     **shaderFiles;
+	char     *buffers[MAX_SHADER_FILES] = { NULL };
+	qboolean needsClosingBrace[MAX_SHADER_FILES] = { qfalse };
+	char     *p = NULL;
+	char     *textEnd;
+	int      numShaders;
+	int      i;
+	long     sum = 0;
 
 	// scan for shader files
 	shaderFiles = ri.FS_ListFiles("scripts", ".shader", &numShaders);
@@ -4003,33 +4001,81 @@ static void ScanAndLoadShaderFiles(void)
 	// load and parse shader files
 	for (i = 0; i < numShaders; i++)
 	{
+		char *token;
+		char shaderName[MAX_QPATH];
+		int  shaderLine;
+
 		Com_sprintf(filename, sizeof(filename), "scripts/%s", shaderFiles[i]);
 		Ren_Developer("...loading '%s'\n", filename);
-		buffersize[i] = ri.FS_ReadFile(filename, (void **)&buffers[i]);
-		sum          += buffersize[i];
+		sum += ri.FS_ReadFile(filename, (void **)&buffers[i]);
 		if (!buffers[i])
 		{
 			Ren_Drop("ScanAndLoadShaderFiles: Couldn't load %s", filename);
 		}
+
+		p = buffers[i];
+		COM_BeginParseSession(filename);
+		while (1)
+		{
+			token = COM_ParseExt(&p, qtrue);
+			if (!*token)
+			{
+				break;
+			}
+
+			Q_strncpyz(shaderName, token, sizeof(shaderName));
+			shaderLine = COM_GetCurrentParseLine();
+
+			token = COM_ParseExt(&p, qtrue);
+			if (!Q_stricmp(shaderName, token))
+			{
+				Ren_Warning("WARNING: In shader file %s...Invalid shader name \"%s\" on line %d.\n",
+				            filename, shaderName, shaderLine);
+				break;
+			}
+
+			if (token[0] != '{' || token[1] != '\0')
+			{
+				Ren_Warning("WARNING: In shader file %s...Shader \"%s\" on line %d is missing opening brace...Ignored\n",
+				            filename, shaderName, shaderLine);
+				ri.FS_FreeFile(buffers[i]);
+				buffers[i] = NULL;
+				break;
+			}
+
+			if (!SkipBracedSection(&p, 1))
+			{
+				Ren_Warning("WARNING: In shader file %s...Shader \"%s\" on line %d is missing closing brace.\n",
+				            filename, shaderName, shaderLine);
+				needsClosingBrace[i] = qtrue;
+				break;
+			}
+		}
 	}
 
 	// build single large buffer
-	s_shaderText = ri.Hunk_Alloc(sum + numShaders * 2, h_low);
-	// optimised to not use strcat/strlen which can be VERY slow for the large strings we're using here
-	p = s_shaderText;
+	s_shaderText    = ri.Hunk_Alloc(sum + numShaders * 8 + 1, h_low);
+	s_shaderText[0] = '\0';
+	textEnd         = s_shaderText;
+
 	// free in reverse order, so the temp files are all dumped
-	for (i = numShaders - 1; i >= 0 ; i--)
+	for (i = numShaders - 1; i >= 0; i--)
 	{
-		Q_strncpyz(p, "\n", sum + numShaders * 2 - (p - s_shaderText));
-		++p;
-		Q_strncpyz(p, buffers[i], sum + numShaders * 2 - (p - s_shaderText));
+		if (!buffers[i])
+		{
+			continue;
+		}
+		strcat(textEnd, buffers[i]);
+		if (needsClosingBrace[i])
+		{
+			strcat(textEnd, "\n}\n");
+		}
+		strcat(textEnd, "\n");
+		textEnd += strlen(textEnd);
 		ri.FS_FreeFile(buffers[i]);
-		buffers[i] = p;
-		p         += buffersize[i];
 	}
 
-	// unixify all shaders
-	COM_FixPath(s_shaderText);
+	COM_Compress(s_shaderText);
 
 	// free up memory
 	ri.FS_FreeFileList(shaderFiles);
