@@ -1146,7 +1146,7 @@ static void R_CreateFogImage(void)
 	{
 		for (y = 0 ; y < FOG_T ; y++)
 		{
-			alpha = 270 * ((float) x / FOG_S) * ((float) y / FOG_T);        // need slop room for fp round to 0
+			alpha = (int)(255.0f * ((float)x / (float)(FOG_S - 1)) * ((float)y / (float)(FOG_T - 1)));
 			if (alpha < 0)
 			{
 				alpha = 0;
@@ -1156,14 +1156,9 @@ static void R_CreateFogImage(void)
 				alpha = 255;
 			}
 
-			// ensure edge/corner cases are fully transparent (at 0,0) or fully opaque (at 1,N where N is 0-1.0)
-			if (x == 0)
+			if (x == 0 || y == 0)
 			{
 				alpha = 0;
-			}
-			else if (x == (FOG_S - 1))
-			{
-				alpha = 255;
 			}
 
 			data[(y * FOG_S + x) * 4 + 0]         =
@@ -2502,6 +2497,8 @@ Com_sprintf(
 
 	for ( i = 0; i < finalCount; i++ ) {
 		Q_strncpyz( skin->surfaces[i].name, finalSurfaces[i].name, sizeof( skin->surfaces[i].name ) );
+		Q_strlwr( skin->surfaces[i].name );
+		skin->surfaces[i].hash   = Com_HashKey( skin->surfaces[i].name, sizeof( skin->surfaces[i].name ) );
 		skin->surfaces[i].shader = finalSurfaces[i].shader;
 	}
 
