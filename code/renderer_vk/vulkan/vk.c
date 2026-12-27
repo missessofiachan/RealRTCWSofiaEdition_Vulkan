@@ -10927,7 +10927,8 @@ static int VK_SoftParticleMode(const shaderCommands_t *input, unsigned long stat
 	// sprites and polys only, in the main view (a portal or mirror view has
 	// its own depth, and a clip plane), with their real depth range
 	if (!input->vkSoft || input->vkNotSoft || !r_softParticles->integer || !vk.frameKeepsDepth || backEnd.projection2D ||
-	    backEnd.viewParms.isPortal || vk.clipPlaneEnabled || (stateBits & GLS_DEPTHMASK_TRUE))
+	    backEnd.viewParms.isPortal || vk.clipPlaneEnabled || (stateBits & GLS_DEPTHMASK_TRUE) ||
+	    (input->shader && (input->shader->polygonOffset || input->shader->sort <= SS_DECAL)))
 	{
 		return -1;
 	}
