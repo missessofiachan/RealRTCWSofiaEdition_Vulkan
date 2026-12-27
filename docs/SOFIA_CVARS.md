@@ -140,6 +140,9 @@ This file lists **only** the live CVars active on the `vulkan-restart` branch.
 | `r_dlightMode` | `1` | `0` / `1` | `0` = classic per-vertex box dlights, `1` = smooth per-pixel radial HDR dlights in Vulkan (`CVAR_ARCHIVE`). |
 | `r_rtShadows` | `0` | `0` / `1` / `2` | `0` = off, `1` = 1-ray crisp hardware ray-traced dynamic light shadows, `2` = 4-ray soft penumbra RT shadows via `VK_KHR_ray_query` (`CVAR_ARCHIVE`). |
 | `cg_shadows` | `1` | `0` - `3` | `0` = off, `1` = blob, `2` = stencil shadow volumes for `MDS` NPCs & `MD3`/`MDC` props, `3` = projection shadows (`CVAR_ARCHIVE`). |
+| `r_ssao` | `1` | `0` / `1` | `1` = Half-res reversed-Z SSAO with depth-aware bilateral blur on opaque geometry (`CVAR_ARCHIVE`). |
+| `r_ssao_intensity` | `0.75` | `0.0` - `2.0` | SSAO darkening strength (`CVAR_ARCHIVE`). |
+| `r_ssao_radius` | `24.0` | `> 1.0` | SSAO world-space sampling radius in Quake units (`CVAR_ARCHIVE`). |
 | `r_vkPipelineCache` | `1` | `0` / `1` / `2` | Disk pipeline cache (`vkpipelines.bin` + `vkpipelinekeys.bin`) to eliminate mid-frame shader/pipeline hitches. |
 | `r_vkBindless` | `1` | `0` / `1` | Bindless descriptor indexing for 2D/3D draw batching. |
 | `r_vkGpuCull` | `1` | `0` / `1` | Compute-shader (`world_cull.comp`) GPU frustum/PVS culling + indirect draws. |

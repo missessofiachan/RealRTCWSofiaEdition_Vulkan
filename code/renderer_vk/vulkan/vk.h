@@ -296,5 +296,6 @@ void VK_Draw3DTwoStage(struct shaderCommands_s *input, struct image_s *image0, s
 
 qboolean VK_RTSupported(void);
 qboolean VK_BuildWorldRT(const float *verts, int numVerts, const uint32_t *indices, int numIndices);
+void VK_ApplySSAO(void);
 
 #endif // VK_H

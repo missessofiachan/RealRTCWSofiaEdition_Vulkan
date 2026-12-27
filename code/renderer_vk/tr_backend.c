@@ -377,6 +377,7 @@ void RB_RenderDrawSurfList(drawSurf_t *drawSurfs, int numDrawSurfs)
 	int        i;
 	drawSurf_t *drawSurf;
 	int        oldSort;
+	qboolean   ssaoApplied  = qfalse;
 	double     originalTime = backEnd.refdef.floatTime; // save original time for entity shader offsets
 
 	// clear the z buffer, set the modelview, etc
@@ -427,6 +428,11 @@ void RB_RenderDrawSurfList(drawSurf_t *drawSurfs, int numDrawSurfs)
 			if (oldShader != NULL)
 			{
 				RB_EndSurface();
+			}
+			if (!ssaoApplied && shader->sort > SS_DECAL)
+			{
+				VK_ApplySSAO();
+				ssaoApplied = qtrue;
 			}
 			RB_BeginSurface(shader, fogNum);
 			oldShader   = shader;
@@ -535,6 +541,11 @@ void RB_RenderDrawSurfList(drawSurf_t *drawSurfs, int numDrawSurfs)
 	if (depthRange)
 	{
 		VK_SetDepthRange(0, 1);
+	}
+
+	if (!ssaoApplied)
+	{
+		VK_ApplySSAO();
 	}
 
 	// draw sun
