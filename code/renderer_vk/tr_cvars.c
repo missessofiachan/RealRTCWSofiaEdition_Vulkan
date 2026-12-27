@@ -243,6 +243,7 @@ cvar_t *r_hdr;
 cvar_t *r_bloom;
 cvar_t *r_bloom_threshold;
 cvar_t *r_bloom_intensity;
+cvar_t *r_dlightMode;
 
 /**
  * @brief R_Register
@@ -406,6 +407,7 @@ void R_Register(void)
 	r_bloom           = ri.Cvar_Get("r_bloom", "1", CVAR_ARCHIVE);
 	r_bloom_threshold = ri.Cvar_Get("r_bloom_threshold", "0.85", CVAR_ARCHIVE);
 	r_bloom_intensity = ri.Cvar_Get("r_bloom_intensity", "0.35", CVAR_ARCHIVE);
+	r_dlightMode      = ri.Cvar_Get("r_dlightMode", "1", CVAR_ARCHIVE);
 
 	// keep compiled pipelines between runs in vkpipelines.bin in the homepath,
 	// and create at startup the pipelines of the built-in list and those

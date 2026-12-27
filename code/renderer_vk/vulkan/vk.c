@@ -5103,7 +5103,7 @@ static qboolean VK_CreateScenePipelineLayouts(void)
 		binding.binding         = 0;
 		binding.descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
 		binding.descriptorCount = 1;
-		binding.stageFlags      = VK_SHADER_STAGE_VERTEX_BIT;
+		binding.stageFlags      = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
 
 		Com_Memset(&setLayoutInfo, 0, sizeof(setLayoutInfo));
 		setLayoutInfo.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -9757,7 +9757,8 @@ static void VK_Draw3DStatic(shaderCommands_t *input, int numIndexes, VkDescripto
 
 		dst[0] = (float)count;
 		dst[1] = (r_dynamicLight->integer == 2) ? 2.0f : 1.0f;
-		dst[2] = dst[3] = 0.0f;
+		dst[2] = (r_dlightMode && r_dlightMode->integer) ? 1.0f : 0.0f;
+		dst[3] = 0.0f;
 		dst   += 4;
 		for (l = 0; l < backEnd.refdef.num_dlights; l++)
 		{

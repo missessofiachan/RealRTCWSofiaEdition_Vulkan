@@ -40,6 +40,7 @@ layout(location = 2) out vec4 fragColor;
 layout(location = 3) out float fragFogDepth;
 layout(location = 4) out vec3 fragEyePos;
 layout(location = 5) out vec3 fragDlight[8]; // 0..1, multiplied in as (1 + light)
+layout(location = 13) out vec3 fragWorldPos;
 
 // light l's contribution added to color (bytes, clamped to 255), as the CPU loop
 vec3 AddDlight(int l, vec3 color)
@@ -75,27 +76,31 @@ void main()
 	fragColor    = inColor * pc.colorMul + pc.colorAdd;
 	fragEyePos   = (pc.modelView * vec4(inPos, 1.0)).xyz;
 	fragFogDepth = -fragEyePos.z;
+	fragWorldPos = inPos;
 
 	for (i = 0; i < 8; i++)
 	{
 		fragDlight[i] = vec3(0.0);
 	}
 
-	if (dl.info.y < 1.5)
+	if (dl.info.z < 0.5)
 	{
-		vec3 color = vec3(0.0);
+		if (dl.info.y < 1.5)
+		{
+			vec3 color = vec3(0.0);
 
-		for (i = 0; i < count; i++)
-		{
-			color = AddDlight(i, color);
+			for (i = 0; i < count; i++)
+			{
+				color = AddDlight(i, color);
+			}
+			fragDlight[0] = color / 255.0;
 		}
-		fragDlight[0] = color / 255.0;
-	}
-	else
-	{
-		for (i = 0; i < count && i < 8; i++)
+		else
 		{
-			fragDlight[i] = AddDlight(i, vec3(0.0)) / 255.0;
+			for (i = 0; i < count && i < 8; i++)
+			{
+				fragDlight[i] = AddDlight(i, vec3(0.0)) / 255.0;
+			}
 		}
 	}
 }

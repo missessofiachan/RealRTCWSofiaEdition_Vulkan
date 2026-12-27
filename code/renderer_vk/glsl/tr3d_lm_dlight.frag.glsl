@@ -10,6 +10,11 @@
 
 layout(set = 0, binding = 0) uniform sampler2D uBase;
 layout(set = 1, binding = 0) uniform sampler2D uLightmap;
+layout(set = 2, binding = 0) uniform Dlights
+{
+	vec4 info;
+	vec4 lights[3 * 32];
+} dl;
 
 layout(push_constant) uniform PushConstants
 {
@@ -28,6 +33,7 @@ layout(location = 2) in vec4 fragColor;
 layout(location = 3) in float fragFogDepth;
 layout(location = 4) in vec3 fragEyePos;
 layout(location = 5) in vec3 fragDlight[8];
+layout(location = 13) in vec3 fragWorldPos;
 
 layout(location = 0) out vec4 outColor;
 
@@ -99,11 +105,32 @@ void main()
 		color.rgb = mix(pc.fogColor.rgb, color.rgb, fogFactor);
 	}
 
-	// one combined light (r_dynamicLight 1) or one pass per light (2);
-	// unused entries are 0. Clamped like the 8-bit framebuffer after each pass.
-	for (int i = 0; i < 8; i++)
+	if (dl.info.z > 0.5)
 	{
-		color.rgb = min(color.rgb * (vec3(1.0) + fragDlight[i]), vec3(1.0));
+		int  count     = int(dl.info.x);
+		vec3 dlightSum = vec3(0.0);
+
+		for (int i = 0; i < count && i < 32; i++)
+		{
+			vec4  o     = dl.lights[3 * i];
+			vec4  c     = dl.lights[3 * i + 1];
+			float d     = length(o.xyz - fragWorldPos);
+			float atten = clamp(1.0 - d / max(o.w, 1.0), 0.0, 1.0);
+
+			atten      = atten * atten * c.w;
+			dlightSum += (c.rgb / 255.0) * atten;
+		}
+
+		color.rgb += prev.rgb * dlightSum;
+	}
+	else
+	{
+		// one combined light (r_dynamicLight 1) or one pass per light (2);
+		// unused entries are 0. Clamped like the 8-bit framebuffer after each pass.
+		for (int i = 0; i < 8; i++)
+		{
+			color.rgb = min(color.rgb * (vec3(1.0) + fragDlight[i]), vec3(1.0));
+		}
 	}
 
 	outColor = color;

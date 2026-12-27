@@ -137,6 +137,7 @@ This file lists **only** the live CVars active on the `vulkan-restart` branch.
 | `r_bloom` | `1` | `0` / `1` | Native Vulkan quarter-res bloom post-processing (`CVAR_ARCHIVE`). |
 | `r_bloom_threshold` | `0.85` | `0.1` – `4.0` | Brightness threshold for Vulkan bloom extraction (`CVAR_ARCHIVE`). |
 | `r_bloom_intensity` | `0.35` | `0.0` – `2.0` | Vulkan bloom composite intensity (`CVAR_ARCHIVE`). |
+| `r_dlightMode` | `1` | `0` / `1` | `0` = classic per-vertex box dlights, `1` = smooth per-pixel radial HDR dlights in Vulkan (`CVAR_ARCHIVE`). |
 | `r_vkPipelineCache` | `1` | `0` / `1` / `2` | Disk pipeline cache (`vkpipelines.bin` + `vkpipelinekeys.bin`) to eliminate mid-frame shader/pipeline hitches. |
 | `r_vkBindless` | `1` | `0` / `1` | Bindless descriptor indexing for 2D/3D draw batching. |
 | `r_vkGpuCull` | `1` | `0` / `1` | Compute-shader (`world_cull.comp`) GPU frustum/PVS culling + indirect draws. |
