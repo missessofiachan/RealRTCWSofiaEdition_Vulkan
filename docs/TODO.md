@@ -15,8 +15,8 @@
     - Tune default intensity subtly so it grounds crates, wall seams, and NPC feet without crushing baked lightmaps.
   - **CVars (auto-on in `cvar_sofia_manifest.h`):** `r_ssao` (`1`), `r_ssao_intensity`, `r_ssao_radius`.
 
-- [ ] **NPC & World Prop Shadows (`r_shadows` / Vulkan Soft Shadow Maps)**
-  - **Quick parity (`r_shadows 2` / `3`):** Verify and enable stencil shadow volumes (`VK_DrawShadowVolume`) and projection shadows for `MDS` NPCs and `MD3`/`MDC` world props.
+- [ ] **NPC & World Prop Shadows (`cg_shadows 2` Stencil Volumes / Vulkan Soft Shadow Maps):**
+  - **Stencil shadow volumes (`cg_shadows 2`):** Currently defaulted to `1` (GL1 blob parity); investigate/fix `cg_shadows 2` stencil shadow volumes (`RB_ShadowTessEnd` / `VK_DrawShadowVolume` / `VK_DrawShadowFinish`) for `MDS` NPCs and `MD3`/`MDC` world props.
   - **Modern Vulkan Shadow Mapping (`r_vkShadows`, `r_vkShadowRes`):**
     - Add a dedicated depth-only shadow map pass rendering `MDS` characters, `MD3`/`MDC` world props, and static world occluders from the map's sun/lightgrid direction (plus optional local dlight shadows).
     - Sample with PCF (Percentage-Closer Filtering) in the world/model fragment shaders so NPCs and props cast soft, grounded shadows onto floors and walls without stencil volume artifacts.
