@@ -21,10 +21,7 @@
 
 - [ ] **NPC & World Prop Shadows (`cg_shadows 2` Stencil Volumes / Vulkan Soft Shadow Maps):**
   - **Stencil shadow volumes (`cg_shadows 2`):** Currently defaulted to `1` (GL1 blob parity); investigate/fix `cg_shadows 2` stencil shadow volumes (`RB_ShadowTessEnd` / `VK_DrawShadowVolume` / `VK_DrawShadowFinish`) for `MDS` NPCs and `MD3`/`MDC` world props.
-  - **Modern Vulkan Shadow Mapping (`r_vkShadows`, `r_vkShadowRes`):**
-    - Add a dedicated depth-only shadow map pass rendering `MDS` characters, `MD3`/`MDC` world props, and static world occluders from the map's sun/lightgrid direction (plus optional local dlight shadows).
-    - Sample with PCF (Percentage-Closer Filtering) in the world/model fragment shaders so NPCs and props cast soft, grounded shadows onto floors and walls without stencil volume artifacts.
-    - Exclude `RF_DEPTHHACK` first-person viewmodels from casting shadows onto world geometry.
+- [x] **Modern Vulkan Shadow Mapping (`r_vkShadows`, `r_vkShadowRes`):** implemented in `code/renderer_vk/` (`r_vkShadows 1` default on, `2048x2048` `D32_SFLOAT` depth pass for `MDS` NPCs and `MD3`/`MDC` props excluding `RF_DEPTHHACK` viewmodels, 9-tap rotated Poisson PCF composite).
 
 - [x] **Per-Pixel Dynamic Lights on Models & Weapons (`r_dlightMode 2`)** — implemented in `tr3d_model_dlight.frag.glsl` for `MDS`, `MD3`, and `MDC` entities (`r_dlightMode 2` default on).
   - Extend per-pixel radial HDR dynamic lighting (`r_dlightMode`) to `MD3`, `MDC`, and `MDS` entities (`tr3d_md3*.vert` / `tr3d_skin*.vert` + fragment shaders) so torchlight, muzzle flashes, and explosions wrap smoothly across viewmodels, weapons, and NPCs.

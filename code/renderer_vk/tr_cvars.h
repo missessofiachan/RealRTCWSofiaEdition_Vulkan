@@ -165,6 +165,8 @@ extern cvar_t *r_ssao_intensity;
 extern cvar_t *r_ssao_radius;
 extern cvar_t *r_dlightMode;
 extern cvar_t *r_rtShadows;
+extern cvar_t *r_vkShadows;
+extern cvar_t *r_vkShadowRes;
 
 extern cvar_t *r_screenshotFormat;
 extern cvar_t *r_screenshotJpegQuality;
