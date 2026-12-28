@@ -76,7 +76,7 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "Renderer & Visuals", "r_ssao_radius",                 "32.0",    "SSAO world-space sampling radius in Quake units (Vulkan)" },
 	{ "Renderer & Visuals", "r_dlightMode",                  "2",       "0=classic box dlights, 1=per-pixel world dlights, 2=world + models/weapons (Vulkan)" },
 	{ "Renderer & Visuals", "r_rtShadows",                   "0",       "0/1/2: 0=off, 1=1-ray crisp hardware RT shadows, 2=4-ray soft RT shadows (Vulkan)" },
-	{ "Renderer & Visuals", "r_vkShadows",                   "1",       "0/1: Vulkan soft PCF shadow maps for NPCs and world props" },
+	{ "Renderer & Visuals", "r_vkShadows",                   "0",       "0/1: Vulkan soft PCF shadow maps for NPCs and world props" },
 	{ "Renderer & Visuals", "r_vkShadowRes",                 "2048",    "512-4096: Vulkan shadow map resolution (requires vid_restart)" },
 	{ "Renderer & Visuals", "cg_shadows",                    "1",       "0=off, 1=blob, 2=stencil shadow volumes, 3=projection shadows" },
 

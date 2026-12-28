@@ -418,7 +418,7 @@ void R_Register(void)
 	r_ssao_radius     = ri.Cvar_Get("r_ssao_radius", "32.0", CVAR_ARCHIVE);
 	r_dlightMode      = ri.Cvar_Get("r_dlightMode", "2", CVAR_ARCHIVE);
 	r_rtShadows       = ri.Cvar_Get("r_rtShadows", "0", CVAR_ARCHIVE);
-	r_vkShadows       = ri.Cvar_Get("r_vkShadows", "1", CVAR_ARCHIVE);
+	r_vkShadows       = ri.Cvar_Get("r_vkShadows", "0", CVAR_ARCHIVE);
 	r_vkShadowRes     = ri.Cvar_Get("r_vkShadowRes", "2048", CVAR_ARCHIVE | CVAR_LATCH);
 
 	// keep compiled pipelines between runs in vkpipelines.bin in the homepath,
