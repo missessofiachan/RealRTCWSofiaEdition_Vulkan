@@ -136,6 +136,18 @@ void R_LoadModelShadow(model_t *mod)
 				}
 				else
 				{
+					if (sh->numUnfoggedPasses == 1 && sh->stages[0] &&
+					    (sh->stages[0]->stateBits & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS)) == 0 &&
+					    !sh->polygonOffset)
+					{
+						sh->polygonOffset            = qtrue;
+						sh->sort                     = SS_DECAL;
+						sh->needsNormal              = qfalse;
+						sh->optimalStageIteratorFunc = RB_StageIteratorGeneric;
+						sh->stages[0]->stateBits     = GLS_SRCBLEND_ZERO | GLS_DSTBLEND_ONE_MINUS_SRC_COLOR;
+						sh->stages[0]->rgbGen        = CGEN_IDENTITY;
+						sh->stages[0]->alphaGen      = AGEN_IDENTITY;
+					}
 					mod->shadowShader = sh->index;
 				}
 			}

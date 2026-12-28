@@ -2,7 +2,7 @@
 
 ## Vulkan Renderer
 
-- [ ] **ET SP / Wolf:ET `.shadow` Model Decal Shaders (Opel Blitz / Tanks):**
+- [x] **ET SP / Wolf:ET `.shadow` Model Decal Shaders (Opel Blitz / Tanks):** fixed in `R_LoadModelShadow()` (`code/renderer_vk/tr_model.c`).
   - Root cause: `R_LoadModelShadow()` (`code/renderer_vk/tr_model.c:94`) reads Wolf:ET `.shadow` files (for example `models/mapobjects/blitz_sd/blitzbody.shadow` -> `models/mapobjects/tanks_sd/shadow_tank`), which OpenGL1 ignores. In ET SP, `models/mapobjects/tanks_sd/shadow_tank.jpg` exists (black corners, bright center intended for `blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR`) with no `.shader` script, so `R_FindShader(..., LIGHTMAP_NONE)` synthesizes an opaque `CGEN_LIGHTING_DIFFUSE` shader with no `polygonOffset` and no `blendFunc`, rendering pure black z-fighting triangles under the truck.
   - Planned fix: in `R_LoadModelShadow()` / `tr_shader.c`, synthesize a `polygonOffset` + `blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR` + `rgbGen identity` decal shader when a `.shadow` references a raw image without a shader script, or skip `.shadow` projection when the resolved shader is an opaque auto-generated shader.
 
