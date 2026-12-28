@@ -74,7 +74,7 @@ This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/
 - **OpenAL EFX Audio & Acoustics (`code/sofia/client/snd_sofia_*`):**
   - **5-ray EFX Occlusion:** Real-time BSP + dynamic `SOLID_BMODEL` door/elevator low-pass filtering (`s_sofiaOcclusion`).
   - **14-ray Geometry-Driven EFX EAXREVERB:** Continuous room-size, sky-ratio, and surface-absorption reverb (`s_sofiaReverb`).
-  - **Acoustics & Limiter:** OpenAL Soft HRTF (`s_sofiaHRTF`), distance-based HF air absorption (`s_sofiaAirAbsorption`), virtual doorway/corner diffraction (`s_sofiaDiffraction`), anti-repetition micro-variation (`s_sofiaMicroVar`), volumetric `AL_SOFT_source_radius` (`s_sofiaSourceRadius`), `ALC_OUTPUT_LIMITER_SOFT` (`s_sofiaLimiter`), blast ducking (`s_sofiaBlastDuck`), and an off-thread ray-trace worker (`snd_sofia_worker`, `CM_RayTraceReadOnly`, thread-safe `cm_patch.c`).
+  - **Acoustics & Limiter:** OpenAL Soft HRTF (`s_sofiaHRTF`), distance-based HF air absorption (`s_sofiaAirAbsorption`), virtual doorway/corner diffraction (`s_sofiaDiffraction`), anti-repetition micro-variation (`s_sofiaMicroVar`), volumetric `AL_SOFT_source_radius` (`s_sofiaSourceRadius`), `ALC_OUTPUT_LIMITER_SOFT` (`s_sofiaLimiter`), blast ducking (`s_sofiaBlastDuck`), Cubic/BSinc24 source resampling (`s_sofiaResampler 2`), PVS/range loop phase-locking (`s_sofiaLoopPhaseLock 1`), automatic device hot-plug (`s_sofiaHotplug 1`, `ALC_SOFT_reopen_device`), and an off-thread ray-trace worker (`snd_sofia_worker`, `CM_RayTraceReadOnly`, thread-safe `cm_patch.c`).
 - **Small-Arms Ballistics (`code/sofia/game/g_sofia_ballistics*`):**
   - Sub-stepped physical projectile simulation (`g_sofiaBallistics 1`, active when `g_realism 1`) with gravity drop, aerodynamic drag, surface-flag-aware material penetration, shallow-angle ricochet, and per-weapon falloff curves.
 - **Tactical AI, Stealth & Survival (`code/sofia/game/g_sofia_ai*`, `ai_sofia_*`, `g_sofia_stealth*`):**
@@ -147,5 +147,6 @@ Key environment variables: `REALRTCW_INSTALL_DIR`, `REALRTCW_DISTROBOX`, `REALRT
 - [docs/SOFIA_PORTING_GUIDE.md](docs/SOFIA_PORTING_GUIDE.md): Complete master porting guide (Engine, Input, Build, Vulkan, Audio, Gameplay) for id Tech 3 & OpenMoHAA.
 - [docs/SOFIA_CVARS.md](docs/SOFIA_CVARS.md): Live Sofia CVar reference.
 - [docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md](docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md): Porting guide for Audio, Ballistics, AI/Stealth, and Discord.
+- [docs/AUDIO_ENHANCEMENTS_AB_TEST.md](docs/AUDIO_ENHANCEMENTS_AB_TEST.md): A/B testing guide for Cubic/BSinc24 resampling, loop phase-lock, and device hot-plug.
 - [docs/SURVIVAL_SPAWN_DEADLOCK_FIX.md](docs/SURVIVAL_SPAWN_DEADLOCK_FIX.md): Survival last-enemy wave spawn deadlock fix notes.
 - [docs/TODO.md](docs/TODO.md): Planned improvements and backlog.

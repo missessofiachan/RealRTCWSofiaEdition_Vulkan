@@ -49,6 +49,33 @@ cvar_t *s_alAvailableDevices;
 cvar_t *s_alAvailableInputDevices;
 cvar_t *s_alTalkAnims;
 
+cvar_t *s_sofiaLoopPhaseLock;
+cvar_t *s_sofiaResampler;
+cvar_t *s_sofiaHotplug;
+
+#ifndef AL_NUM_RESAMPLERS_SOFT
+#define AL_NUM_RESAMPLERS_SOFT    0x1210
+#define AL_DEFAULT_RESAMPLER_SOFT 0x1211
+#define AL_SOURCE_RESAMPLER_SOFT  0x1212
+#define AL_RESAMPLER_NAME_SOFT    0x1213
+#endif
+
+#ifndef ALC_CONNECTED
+#define ALC_CONNECTED 0x313
+#endif
+
+typedef const ALchar *(AL_APIENTRY *LPALGETSTRINGISOFT)(ALenum pname, ALsizei index);
+typedef ALCboolean (ALC_APIENTRY *LPALCREOPENDEVICESOFT)(ALCdevice *device, const ALCchar *deviceName, const ALCint *attribs);
+
+static qboolean              alResamplerExt = qfalse;
+static LPALGETSTRINGISOFT    qalGetStringiSOFT = NULL;
+static int                   alResamplerMap[5] = { -1, -1, -1, -1, -1 };
+static LPALCREOPENDEVICESOFT qalcReopenDeviceSOFT = NULL;
+static ALCint                alSavedCtxAttrs[12];
+static int                   alSavedCtxAttrCount = 0;
+static int                   alLastHotplugCheck = 0;
+static void                  S_AL_ApplyResamplerAll( qboolean logChange );
+
 static qboolean enumeration_ext = qfalse;
 static qboolean enumeration_all_ext = qfalse;
 static qboolean offset_ext = qfalse;
@@ -1223,6 +1250,7 @@ qboolean S_AL_SrcInit( void )
     srcCount++;
   }
 
+  S_AL_ApplyResamplerAll( qfalse );
   alSourcesInitialised = qtrue;
 
   return qtrue;
@@ -1466,7 +1494,14 @@ static void S_AL_NewLoopMaster(src_t *rmSource, qboolean iskilled)
             curSource = rmSource;
         }
         else
+        {
           curSource = &srcList[firstInactive];
+          if ( s_sofiaLoopPhaseLock && s_sofiaLoopPhaseLock->integer )
+          {
+            // Hand over master status to the source that now holds the saved loop position
+            curSfx->masterLoopSrc = firstInactive;
+          }
+        }
 
         if(rmSource->isPlaying)
         {
@@ -2368,6 +2403,16 @@ void S_AL_SrcUpdate( void )
             secofs = fmodf(secofs, (float) curSfx->info.samples / curSfx->info.rate);
             qalSourcef(curSource->alSource, AL_SEC_OFFSET, secofs);
           }
+          else if ( s_sofiaLoopPhaseLock && s_sofiaLoopPhaseLock->integer &&
+                    curSfx->info.samples > 0 && curSfx->info.rate > 0 )
+          {
+            float duration = (float)curSfx->info.samples / (float)curSfx->info.rate;
+            if ( duration > 0.05f )
+            {
+              float secofs = fmodf( (float)Sys_Milliseconds() / 1000.0f, duration );
+              qalSourcef( curSource->alSource, AL_SEC_OFFSET, secofs );
+            }
+          }
 
           curSfx->loopActiveCnt++;
         }
@@ -3148,6 +3193,74 @@ int S_AL_GetVoiceAmplitude( int entityNum ) {
 static ALCdevice *alDevice;
 static ALCcontext *alContext;
 
+static int S_AL_GetSelectedResamplerIndex( const char **outName )
+{
+  int preset = s_sofiaResampler ? Com_Clamp( 0, 4, s_sofiaResampler->integer ) : 0;
+  int idx = alResamplerMap[preset];
+
+  if ( idx < 0 ) {
+    idx = alResamplerMap[0];
+  }
+  if ( outName ) {
+    if ( idx >= 0 && qalGetStringiSOFT ) {
+      *outName = qalGetStringiSOFT( AL_RESAMPLER_NAME_SOFT, idx );
+    } else {
+      *outName = "default";
+    }
+  }
+  return idx;
+}
+
+static void S_AL_ApplyResamplerAll( qboolean logChange )
+{
+  const char *name = NULL;
+  int idx;
+  int i;
+
+  if ( !alResamplerExt ) {
+    return;
+  }
+
+  idx = S_AL_GetSelectedResamplerIndex( &name );
+  if ( idx < 0 ) {
+    return;
+  }
+
+  for ( i = 0; i < srcCount; i++ ) {
+    if ( srcList[i].alSource ) {
+      qalSourcei( srcList[i].alSource, AL_SOURCE_RESAMPLER_SOFT, idx );
+    }
+  }
+  if ( musicSource ) {
+    qalSourcei( musicSource, AL_SOURCE_RESAMPLER_SOFT, idx );
+  }
+  for ( i = 0; i < MAX_RAW_STREAMS; i++ ) {
+    if ( streamSources[i] ) {
+      qalSourcei( streamSources[i], AL_SOURCE_RESAMPLER_SOFT, idx );
+    }
+  }
+  qalGetError();
+
+  if ( logChange ) {
+    Com_Printf( "Sofia Audio: OpenAL Soft resampler = %s\n", name ? name : "default" );
+  }
+}
+
+static void S_AL_ReopenDevice_f( void )
+{
+  const ALCint *attrs = (alSavedCtxAttrCount > 0) ? alSavedCtxAttrs : NULL;
+  if ( !qalcReopenDeviceSOFT || !alDevice ) {
+    Com_Printf( "Sofia Audio: ALC_SOFT_reopen_device not available.\n" );
+    return;
+  }
+  if ( qalcReopenDeviceSOFT( alDevice, NULL, attrs ) ) {
+    const char *devName = qalcGetString( alDevice, ALC_DEVICE_SPECIFIER );
+    Com_Printf( "Sofia Audio: reopened on '%s'\n", devName ? devName : "default" );
+  } else {
+    Com_Printf( "Sofia Audio: alcReopenDeviceSOFT failed.\n" );
+  }
+}
+
 #ifdef USE_VOIP
 static ALCdevice *alCaptureDevice;
 static cvar_t *s_alCapture;
@@ -3302,6 +3415,27 @@ void S_AL_Update( void )
   s_musicVolume->modified = qfalse;
   s_alMinDistance->modified = qfalse;
   s_alRolloff->modified = qfalse;
+
+  if ( s_sofiaResampler && s_sofiaResampler->modified ) {
+    S_AL_ApplyResamplerAll( qtrue );
+    s_sofiaResampler->modified = qfalse;
+  }
+
+  if ( s_sofiaHotplug && s_sofiaHotplug->integer && qalcReopenDeviceSOFT && alDevice ) {
+    int now = Sys_Milliseconds();
+    if ( now - alLastHotplugCheck >= 500 ) {
+      ALCint connected = ALC_TRUE;
+      alLastHotplugCheck = now;
+      qalcGetIntegerv( alDevice, ALC_CONNECTED, 1, &connected );
+      if ( !connected ) {
+        const ALCint *attrs = (alSavedCtxAttrCount > 0) ? alSavedCtxAttrs : NULL;
+        if ( qalcReopenDeviceSOFT( alDevice, NULL, attrs ) ) {
+          const char *devName = qalcGetString( alDevice, ALC_DEVICE_SPECIFIER );
+          Com_Printf( "Sofia Audio: device disconnected, reopened on '%s'\n", devName ? devName : "default" );
+        }
+      }
+    }
+  }
 }
 
 /*
@@ -3436,6 +3570,9 @@ void S_AL_Shutdown( void )
 
   qalcDestroyContext(alContext);
   qalcCloseDevice(alDevice);
+  Cmd_RemoveCommand( "s_sofia_reopen" );
+  qalcReopenDeviceSOFT = NULL;
+  alResamplerExt = qfalse;
 
 #ifdef USE_VOIP
   if (alCaptureDevice != NULL) {
@@ -3497,6 +3634,9 @@ qboolean S_AL_Init( soundInterface_t *si )
 
   s_alInputDevice = Cvar_Get( "s_alInputDevice", "", CVAR_ARCHIVE | CVAR_LATCH );
   s_alDevice = Cvar_Get("s_alDevice", "", CVAR_ARCHIVE | CVAR_LATCH);
+  s_sofiaLoopPhaseLock = Cvar_Get("s_sofiaLoopPhaseLock", "1", CVAR_ARCHIVE);
+  s_sofiaResampler     = Cvar_Get("s_sofiaResampler", "2", CVAR_ARCHIVE);
+  s_sofiaHotplug       = Cvar_Get("s_sofiaHotplug", "1", CVAR_ARCHIVE);
   S_SofiaOcc_RegisterCvars();
   S_SofiaRev_RegisterCvars();
 
@@ -3601,22 +3741,24 @@ qboolean S_AL_Init( soundInterface_t *si )
 
       // Create OpenAL context (with optional OpenAL Soft HRTF, EFX aux sends & output limiter)
       {
-        ALCint ctxAttrs[10];
         int attrCount = 0;
-        if ( S_SofiaOcc_BuildContextAttrs( alDevice, ctxAttrs, 8 ) ) {
-          while ( attrCount < 8 && ctxAttrs[attrCount] != 0 ) {
+        alSavedCtxAttrCount = 0;
+        if ( S_SofiaOcc_BuildContextAttrs( alDevice, alSavedCtxAttrs, 10 ) ) {
+          while ( attrCount < 10 && alSavedCtxAttrs[attrCount] != 0 ) {
             attrCount += 2;
           }
         }
-        attrCount = S_SofiaAcoustics_AppendContextAttribs( alDevice, ctxAttrs, attrCount, 10 );
+        attrCount = S_SofiaAcoustics_AppendContextAttribs( alDevice, alSavedCtxAttrs, attrCount, 12 );
         if ( attrCount > 0 ) {
-          ctxAttrs[attrCount] = 0;
-          alContext = qalcCreateContext( alDevice, ctxAttrs );
+          alSavedCtxAttrs[attrCount] = 0;
+          alSavedCtxAttrCount = attrCount;
+          alContext = qalcCreateContext( alDevice, alSavedCtxAttrs );
         } else {
           alContext = NULL;
         }
         if ( !alContext ) {
           alContext = qalcCreateContext( alDevice, NULL );
+          alSavedCtxAttrCount = 0;
         }
       }
       if( !alContext )
@@ -3628,6 +3770,43 @@ qboolean S_AL_Init( soundInterface_t *si )
       }
       qalcMakeContextCurrent( alContext );
       S_SofiaOcc_LogHRTFStatus( alDevice );
+
+      // Probe OpenAL Soft cubic/bsinc resampler & device hot-plug extensions
+      alResamplerExt = qfalse;
+      for ( i = 0; i < 5; i++ ) {
+        alResamplerMap[i] = -1;
+      }
+      if ( qalIsExtensionPresent( "AL_SOFT_source_resampler" ) ) {
+        qalGetStringiSOFT = (LPALGETSTRINGISOFT)qalGetProcAddress( "alGetStringiSOFT" );
+        if ( qalGetStringiSOFT ) {
+          ALint numRes = qalGetInteger( AL_NUM_RESAMPLERS_SOFT );
+          ALint defRes = qalGetInteger( AL_DEFAULT_RESAMPLER_SOFT );
+          int r;
+          alResamplerMap[0] = defRes;
+          for ( r = 0; r < numRes; r++ ) {
+            const char *rname = qalGetStringiSOFT( AL_RESAMPLER_NAME_SOFT, r );
+            if ( !rname ) continue;
+            if ( Q_stristr( rname, "Linear" ) && alResamplerMap[1] < 0 ) alResamplerMap[1] = r;
+            else if ( Q_stristr( rname, "Cubic" ) && alResamplerMap[2] < 0 ) alResamplerMap[2] = r;
+            else if ( Q_stristr( rname, "12-point" ) || Q_stristr( rname, "BSinc12" ) ) alResamplerMap[3] = r;
+            else if ( Q_stristr( rname, "24-point" ) || Q_stristr( rname, "BSinc24" ) ) alResamplerMap[4] = r;
+          }
+          alResamplerExt = ( numRes > 0 );
+        }
+      }
+
+      if ( alResamplerExt ) {
+        const char *rname = NULL;
+        S_AL_GetSelectedResamplerIndex( &rname );
+        Com_Printf( "Sofia Audio: OpenAL Soft resampler = %s\n", rname ? rname : "default" );
+        S_AL_ApplyResamplerAll( qfalse );
+      }
+
+      qalcReopenDeviceSOFT = NULL;
+      if ( qalcIsExtensionPresent( alDevice, "ALC_SOFT_reopen_device" ) ) {
+        qalcReopenDeviceSOFT = (LPALCREOPENDEVICESOFT)qalcGetProcAddress( alDevice, "alcReopenDeviceSOFT" );
+      }
+      Cmd_AddCommand( "s_sofia_reopen", S_AL_ReopenDevice_f );
 
       offset_ext = qalIsExtensionPresent("AL_EXT_OFFSET");
 
