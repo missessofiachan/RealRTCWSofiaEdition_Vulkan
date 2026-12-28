@@ -78,6 +78,8 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "Renderer & Visuals", "r_rtShadows",                   "0",       "0/1/2: 0=off, 1=1-ray crisp hardware RT shadows, 2=4-ray soft RT shadows (Vulkan)" },
 	{ "Renderer & Visuals", "r_vkShadows",                   "0",       "0/1: Vulkan soft PCF shadow maps for NPCs and world props" },
 	{ "Renderer & Visuals", "r_vkShadowRes",                 "2048",    "512-4096: Vulkan shadow map resolution (requires vid_restart)" },
+	{ "Renderer & Visuals", "r_mipLodBias",                  "-0.35",   "-2.0 to 2.0: Vulkan texture mipmap LOD bias (negative = sharper; auto-adjusted for r_scale)" },
+	{ "Engine & Profiler",  "com_microFramePacing",          "1",       "0/1: Microsecond-accurate frame pacing for com_maxfps (fixes 144/165/240 Hz integer-ms drift)" },
 	{ "Renderer & Visuals", "cg_shadows",                    "1",       "0=off, 1=blob, 2=stencil shadow volumes, 3=projection shadows" },
 
 	// Profiler & Diagnostics

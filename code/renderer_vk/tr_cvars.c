@@ -250,6 +250,7 @@ cvar_t *r_dlightMode;
 cvar_t *r_rtShadows;
 cvar_t *r_vkShadows;
 cvar_t *r_vkShadowRes;
+cvar_t *r_mipLodBias;
 
 /**
  * @brief R_Register
@@ -420,6 +421,7 @@ void R_Register(void)
 	r_rtShadows       = ri.Cvar_Get("r_rtShadows", "0", CVAR_ARCHIVE);
 	r_vkShadows       = ri.Cvar_Get("r_vkShadows", "0", CVAR_ARCHIVE);
 	r_vkShadowRes     = ri.Cvar_Get("r_vkShadowRes", "2048", CVAR_ARCHIVE | CVAR_LATCH);
+	r_mipLodBias      = ri.Cvar_Get("r_mipLodBias", "-0.35", CVAR_ARCHIVE);
 
 	// keep compiled pipelines between runs in vkpipelines.bin in the homepath,
 	// and create at startup the pipelines of the built-in list and those

@@ -475,11 +475,15 @@ void RE_BeginFrame(void)
 	r_measureOverdraw->modified = qfalse;
 
 	// texturemode stuff
-	if (r_textureMode->modified)
+	if (r_textureMode->modified || (r_mipLodBias && r_mipLodBias->modified))
 	{
 		R_IssuePendingRenderCommands();
 		GL_TextureMode(r_textureMode->string);
 		r_textureMode->modified = qfalse;
+		if (r_mipLodBias)
+		{
+			r_mipLodBias->modified = qfalse;
+		}
 	}
 
 	// gamma stuff

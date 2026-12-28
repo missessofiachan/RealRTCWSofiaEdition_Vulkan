@@ -484,6 +484,7 @@ typedef struct
 	int texFilterMin;            // GL enum, e.g. GL_LINEAR_MIPMAP_NEAREST
 	int texFilterMag;            // GL enum, GL_NEAREST or GL_LINEAR
 	float maxSamplerAnisotropy;  // 0 when samplerAnisotropy is unsupported
+	float maxSamplerLodBias;     // physicalDeviceLimits.maxSamplerLodBias
 
 	// Single-frame-in-flight "arena" vertex/index buffers for 2D draws,
 	// persistently mapped and reset at the start of every frame. Safe
@@ -1761,6 +1762,7 @@ static qboolean VK_CreateLogicalDevice(void)
 		vkGetPhysicalDeviceProperties(vk.physicalDevice, &props);
 
 		vk.maxSamplerAnisotropy = 0.0f;
+		vk.maxSamplerLodBias    = props.limits.maxSamplerLodBias;
 		if (supported.samplerAnisotropy)
 		{
 			deviceFeatures.samplerAnisotropy = VK_TRUE;
@@ -4248,6 +4250,16 @@ static VkSampler VK_CreateMipSampler(VkSamplerAddressMode addressMode)
 
 	samplerInfo.minLod = 0.0f;
 	samplerInfo.maxLod = useMips ? VK_LOD_CLAMP_NONE : 0.25f;
+	if (useMips)
+	{
+		float lodBias = r_mipLodBias ? Com_Clamp(-2.0f, 2.0f, r_mipLodBias->value) : -0.35f;
+
+		if (r_scale && r_scale->value > 1.0f)
+		{
+			lodBias -= log2f(r_scale->value);
+		}
+		samplerInfo.mipLodBias = Com_Clamp(-vk.maxSamplerLodBias, vk.maxSamplerLodBias, lodBias);
+	}
 
 	// renderer1 sets the anisotropy on every mipmapped texture, whatever the min
 	// filter: with GL_LINEAR / GL_NEAREST the driver filters level 0 anisotropically

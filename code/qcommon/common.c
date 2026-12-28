@@ -73,6 +73,7 @@ cvar_t  *com_timescale;
 cvar_t  *com_fixedtime;
 cvar_t  *com_journal;
 cvar_t  *com_maxfps;
+cvar_t  *com_microFramePacing;
 cvar_t	*com_altivec;
 cvar_t  *com_timedemo;
 cvar_t  *com_sv_running;
@@ -2430,6 +2431,7 @@ void Com_Init( char *commandLine ) {
 	//
 	com_altivec = Cvar_Get ("com_altivec", "1", CVAR_ARCHIVE);
 	com_maxfps = Cvar_Get( "com_maxfps", "76", CVAR_ARCHIVE );
+	com_microFramePacing = Cvar_Get( "com_microFramePacing", "1", CVAR_ARCHIVE );
 	com_blood = Cvar_Get( "com_blood", "1", CVAR_ARCHIVE );
 	com_atmosphericEffect = Cvar_Get("com_atmosphericEffect", "", CVAR_ROM);
 
@@ -2846,6 +2848,53 @@ void Com_Frame( void ) {
 	{
 		if(com_dedicated->integer)
 			minMsec = SV_FrameMsec();
+		else if(com_microFramePacing->integer)
+		{
+			int targetFps = 0;
+
+			if(com_minimized->integer && com_maxfpsMinimized->integer > 0)
+				targetFps = com_maxfpsMinimized->integer;
+			else if(com_unfocused->integer && com_maxfpsUnfocused->integer > 0)
+				targetFps = com_maxfpsUnfocused->integer;
+			else if(com_maxfps->integer > 0)
+				targetFps = com_maxfps->integer;
+
+			if(targetFps > 0)
+			{
+				static int64_t lastFrameUsec = 0;
+				int64_t targetUsec = 1000000LL / (int64_t)targetFps;
+				int64_t now = Sys_Microseconds();
+				int64_t nextFrameUsec;
+
+				if(lastFrameUsec == 0 || now - lastFrameUsec > targetUsec * 2)
+					lastFrameUsec = now;
+
+				nextFrameUsec = lastFrameUsec + targetUsec;
+
+				while(now < nextFrameUsec)
+				{
+					int64_t remainUsec;
+
+					if(com_sv_running->integer)
+						SV_SendQueuedPackets();
+
+					remainUsec = nextFrameUsec - now;
+					if(!com_busyWait->integer && remainUsec > 2000)
+						NET_Sleep((int)((remainUsec - 1500) / 1000));
+					else
+						NET_Sleep(0);
+
+					now = Sys_Microseconds();
+				}
+
+				lastFrameUsec = nextFrameUsec;
+				goto frame_paced;
+			}
+			else
+			{
+				minMsec = 1;
+			}
+		}
 		else
 		{
 			if(com_minimized->integer && com_maxfpsMinimized->integer > 0)
@@ -2891,6 +2940,7 @@ void Com_Frame( void ) {
 			NET_Sleep(timeVal - 1);
 	} while(Com_TimeVal(minMsec));
 
+frame_paced:
 	IN_Frame();
 	
 	lastTime = com_frameTime;
