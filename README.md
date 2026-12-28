@@ -67,9 +67,9 @@ This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/
 ## Sofia Edition Systems
 
 - **Vulkan Renderer (`code/renderer_vk/`, `code/sdl/sdl_vkimp.c`, `code/renderercommon/`):**
-  - **Vulkan Default (`cl_renderer "vulkan"`):** Dynamically loaded at runtime via SDL3 (`SDL_Vulkan_LoadLibrary`, `SDL_WINDOW_VULKAN`, Wayland HiDPI `SDL_GetWindowSizeInPixels`, zero `-lvulkan` hard link), with 32 GLSL shaders compiled to SPIR-V via `glslc` (`embed_shaders.py`) and embedded at build time.
+  - **Vulkan Default (`cl_renderer "vulkan"`):** Dynamically loaded at runtime via SDL3 (`SDL_Vulkan_LoadLibrary`, `SDL_WINDOW_VULKAN`, Wayland HiDPI `SDL_GetWindowSizeInPixels`, zero `-lvulkan` hard link), with 44 GLSL shaders compiled to SPIR-V via `glslc` (`embed_shaders.py`) and embedded at build time.
   - **GPU-Driven Pipeline:** Compute-shader world culling (`world_cull.comp`) with indirect draws, bindless 2D/3D texture batching, GPU-side MD3/MDC vertex interpolation and `MDS` skeletal skinning (`tr3d_skin.vert`), instanced foliage, and disk pipeline caching (`vkpipelines.bin`).
-  - **Visual Quality & Graphics Menu Parity:** Full Graphics menu support (MSAA `r_ext_multisample` with Alpha-to-Coverage on alpha-tested surfaces, 16x Anisotropic Filtering `r_ext_max_anisotropy`, Trilinear/Bilinear `r_textureMode`), 16-bit HDR offscreen target (`r_hdr 1`) with 8-bit output dithering, native quarter-res Vulkan Bloom (`r_bloom 1`), optional quarter-res reversed-Z SSAO (`r_ssao 1`), smooth per-pixel radial HDR dynamic lights on world, models & weapons (`r_dlightMode 2`), optional hardware ray-traced dynamic light shadows (experimental `r_rtShadows 1/2` via `VK_KHR_ray_query` + `VK_KHR_acceleration_structure`, off by default), depth-faded soft particles (`r_softParticles 1`), internal render scaling (`r_scale`), Contrast Adaptive Sharpening (`r_vkSharpen 0.25` in `gamma.frag.glsl`), and Vulkan GPU timestamp queries for `sofia_profiler`.
+  - **Visual Quality & Graphics Menu Parity:** Full Graphics menu support (MSAA `r_ext_multisample` with Alpha-to-Coverage on alpha-tested surfaces, 16x Anisotropic Filtering `r_ext_max_anisotropy`, Trilinear/Bilinear `r_textureMode`), 16-bit HDR offscreen target (`r_hdr 1`) with 8-bit output dithering, smooth per-pixel radial HDR dynamic lights on world geometry, models, and weapons (`r_dlightMode 2`), depth-faded soft particles (`r_softParticles 1`), internal render scaling / supersampling (`r_scale`), bullet-hole/blood-splat decals and blob shadows (`cg_shadows 1`), automatic subtractive decal shader synthesis for Wolf:ET `.shadow` vehicle/prop textures (such as the ET SP Opel Blitz), and Vulkan GPU timestamp queries for `sofia_profiler`. Post-processing tuning (Bloom, CAS sharpening, reversed-Z SSAO) and advanced shadow modes (`r_vkShadows`, `cg_shadows 2`, `r_rtShadows`) are experimental/WIP and tracked in `docs/TODO.md`.
   - **OpenGL1 Fallback (`cl_renderer "opengl1"`):** Upstream `renderer_sp_opengl1_x86_64.so` coexists cleanly and is used automatically if Vulkan fails to load.
 - **OpenAL EFX Audio & Acoustics (`code/sofia/client/snd_sofia_*`):**
   - **5-ray EFX Occlusion:** Real-time BSP + dynamic `SOLID_BMODEL` door/elevator low-pass filtering (`s_sofiaOcclusion`).
@@ -79,7 +79,7 @@ This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/
   - Sub-stepped physical projectile simulation (`g_sofiaBallistics 1`, active when `g_realism 1`) with gravity drop, aerodynamic drag, surface-flag-aware material penetration, shallow-angle ricochet, and per-weapon falloff curves.
 - **Tactical AI, Stealth & Survival (`code/sofia/game/g_sofia_ai*`, `ai_sofia_*`, `g_sofia_stealth*`):**
   - Utility-scored action selection, last-known-position (LKP) belief/memory, room-level portal/doorway squad planner, 1D AI Director pacing, squad morale (`STEADY` / `SHAKEN` / `BROKEN`), contextual squad callouts, and hardcore difficulty presets (`g_sofiaAiHardcore` `0`–`4`).
-  - Gradual stealth suspicion, lightgrid (`R_LightForPoint`) & crouch visibility scaling, BSP acoustic path hearing (`g_sofia_acoustic_path_math.h`), and Survival wave-spawning/squad-cohesion fixes (`ai_cast_survival.c`).
+  - Gradual stealth suspicion, lightgrid (`R_LightForPoint`) & crouch visibility scaling, BSP acoustic path hearing (`g_sofia_acoustic_path_math.h`), and Survival wave-spawning/last-enemy deadlock fixes (`ai_cast_survival.c`).
 - **World-Space Overlays (`g_sofia_overlay`, `cg_sofia_overlay`):**
   - Secret, treasure (`GOLD`), navigation (`ENTRY`/`EXIT`), and objective waypoints (`cg_sofiaSecretOverlay`, `cg_sofiaTreasureOverlay`, `cg_sofiaNavOverlay`, `cg_sofiaObjectiveOverlay`) with distance, focus-only, offscreen dots, and optional LOS filtering.
 - **Off-Thread Discord Rich Presence (`cl_sofia_discord`):**
@@ -88,7 +88,8 @@ This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/
   - FNV-1a-verified `pk3cache.dat` (`fs_pk3Cache 1`) and raised file, hash, and CVar table limits for large Workshop/modpack loads (15,000+ files).
   - Async disk I/O worker (`sys_sofia_asyncio`).
   - Auto-sized `com_hunkMegs` (`Com_AutoHunkMegs`, `0` = auto-size up to 2048 MB from system RAM) using `size_t` `s_hunkTotal`.
-  - Auto-generated `sofia_cvars.cfg` (`Cvar_WriteSofiaVariables` / `Cvar_RegisterSofiaDefaults`) with inline descriptions for every live Sofia CVar (zero dead CVars).
+  - Auto-generated `sofia_cvars.cfg` (`Cvar_WriteSofiaVariables` / `Cvar_RegisterSofiaDefaults`) with inline descriptions for every live Sofia CVar (zero dead CVars), plus shared user configs (`realrtcw_binds.cfg`, `realrtcw_cvars.cfg`, `sofia_cvars.cfg`) across `fs_game` mods so switching mods keeps Vulkan and all settings intact.
+  - Main menu and mod savegame loading fixes (`SV_LoadGame_f` supporting `g_gametype 0` and `lastcheckpoint` from the main menu).
   - Default-on `sofia_profiler` (`sofia_perf.log`, `sofia_prof`, `sofia_stalls`, Vulkan GPU timestamps, `scr_update`/`render_endframe` zones in `cl_scrn.c`, Perfetto trace export via `sofia_prof_dump`).
 - **Native Linux Steamshim Launcher (`code/steamshim/launcher/steamshim_parent_linux.c`):**
   - Native Linux Steam Achievements, Stats, Workshop, and Steam Rich Presence via `./launcher # %command%`.
@@ -143,4 +144,5 @@ Key environment variables: `REALRTCW_INSTALL_DIR`, `REALRTCW_DISTROBOX`, `REALRT
 ### Documentation
 - [docs/SOFIA_CVARS.md](docs/SOFIA_CVARS.md): Live Sofia CVar reference.
 - [docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md](docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md): Porting guide for Audio, Ballistics, AI/Stealth, and Discord.
+- [docs/SURVIVAL_SPAWN_DEADLOCK_FIX.md](docs/SURVIVAL_SPAWN_DEADLOCK_FIX.md): Survival last-enemy wave spawn deadlock fix notes.
 - [docs/TODO.md](docs/TODO.md): Planned improvements and backlog.

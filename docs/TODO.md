@@ -11,17 +11,13 @@
   - **Stencil Shadow Volumes (`cg_shadows 2`):** Defaulted to `1` (GL1 blob parity); debug `RB_ShadowTessEnd` / `VK_DrawShadowVolume` / `VK_DrawShadowFinish` under reversed-Z depth/stencil.
   - **Hybrid Hardware Ray-Traced Shadows (`r_rtShadows` Phase 2):** Phase 1 static BSP BLAS/TLAS (`VK_KHR_ray_query` + `VK_KHR_acceleration_structure`) is implemented (defaulted off `0`); add dynamic `MDS` NPCs, `MD3`/`MDC` props, and moving doors (`bmodels[1..]`) plus directional sun rays.
 
-- [x] **Quarter-Res Reversed-Z SSAO (`r_ssao`, `r_ssao_intensity`, `r_ssao_radius`)** — implemented in `code/renderer_vk/` (opt-in `r_ssao 1`, MSAA-aware, bilateral blur, viewmodel/sky guards, applied before translucent passes).
-  - **Depth source:** Reuse the opaque-only reversed-Z depth copy (`vk.softDepthImage`) captured before translucent passes so smoke, flames, fog, and 2D HUD are never darkened.
-  - **Quality & performance:** Half-resolution SSAO pass + depth-aware bilateral blur to keep doorway/pillar edges crisp without haloing.
-  - **RTCW-specific guards:**
-    - Mask out the `RF_DEPTHHACK` viewmodel depth range so first-person weapons/hands do not cast dark halos onto nearby walls.
-    - Skip skybox depth (`depth == 0.0` in reversed-Z).
-    - Tune default intensity subtly so it grounds crates, wall seams, and NPC feet without crushing baked lightmaps.
-  - **CVars (auto-on in `cvar_sofia_manifest.h`):** `r_ssao` (`1`), `r_ssao_intensity`, `r_ssao_radius`.
+- [ ] **Post-Processing Tuning & Fixes (Bloom, CAS Sharpening, Reversed-Z SSAO):**
+  - **Bloom (`r_bloom`, `r_bloom_threshold`, `r_bloom_intensity`):** Implemented as a quarter-res extract + separable blur composite, but still too subtle in-game; tune threshold/knee, HDR emission scaling, and multi-mip blur so torches, flames, muzzle flashes, and stained glass glow clearly.
+  - **Contrast Adaptive Sharpening (`r_vkSharpen`):** Implemented in `gamma.frag.glsl` in display space, but barely noticeable at current tuning; verify tap radius/contrast curve and make the sharpening visibly crisp at 1440p/4K.
+  - **Reversed-Z SSAO (`r_ssao 0/1/2/3`, `r_ssao_intensity`, `r_ssao_radius`):** Implemented with low/med/high resolution tiers (defaulted off `0`), but needs better visual contrast and lower GPU cost at 4K MSAA before enabling by default.
 
 
-- [x] **Per-Pixel Dynamic Lights on Models & Weapons (`r_dlightMode 2`)** — implemented in `tr3d_model_dlight.frag.glsl` for `MDS`, `MD3`, and `MDC` entities (`r_dlightMode 2` default on).
+- [x] **Per-Pixel Dynamic Lights on Models & Weapons (`r_dlightMode 2`):** implemented in `tr3d_model_dlight.frag.glsl` for `MDS`, `MD3`, and `MDC` entities (`r_dlightMode 2` default on).
   - Extend per-pixel radial HDR dynamic lighting (`r_dlightMode`) to `MD3`, `MDC`, and `MDS` entities (`tr3d_md3*.vert` / `tr3d_skin*.vert` + fragment shaders) so torchlight, muzzle flashes, and explosions wrap smoothly across viewmodels, weapons, and NPCs.
 
 - [ ] **Filmic Tone Mapping (`r_tonemap`: ACES / AgX)**
