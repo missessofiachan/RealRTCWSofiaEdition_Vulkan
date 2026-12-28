@@ -1990,6 +1990,7 @@ Q3OBJ = \
   $(B)/client/cl_sofia_discord.o \
   $(B)/client/com_sofia_profiler.o \
   $(B)/client/sys_sofia_asyncio.o \
+  $(B)/client/snd_sofia_efx.o \
   $(B)/client/snd_sofia_occlusion.o \
   $(B)/client/snd_sofia_reverb.o \
   $(B)/client/snd_sofia_acoustics.o \
@@ -2814,10 +2815,12 @@ Q3GOBJ_ = \
   $(B)/$(BASEGAME)/game/g_trigger.o \
   $(B)/$(BASEGAME)/game/g_utils.o \
   $(B)/$(BASEGAME)/game/g_weapon.o \
+  $(B)/$(BASEGAME)/game/g_sofia_common.o \
   $(B)/$(BASEGAME)/game/g_sofia_stealth.o \
   $(B)/$(BASEGAME)/game/g_sofia_ai.o \
   $(B)/$(BASEGAME)/game/g_sofia_ballistics.o \
   $(B)/$(BASEGAME)/game/g_sofia_overlay.o \
+  $(B)/$(BASEGAME)/game/g_sofia_rpc_state.o \
   \
   $(B)/$(BASEGAME)/game/q_math.o \
   $(B)/$(BASEGAME)/game/q_shared.o

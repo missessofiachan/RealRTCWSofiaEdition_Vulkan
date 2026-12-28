@@ -20,7 +20,7 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "Gameplay, AI, Stealth & Parkour", "g_sofiaAiTelemetry",      "0",   "0/1: Write JSONL combat telemetry log" },
 	{ "Gameplay, AI, Stealth & Parkour", "g_sofiaSurvivalHunt",     "0",   "0/1: Map-wide coordinated LKP pack search" },
 	{ "Gameplay, AI, Stealth & Parkour", "g_sofiaStealth",          "1",   "0/1: Overhauled stealth, dynamic light & acoustic detection" },
-	{ "Gameplay, AI, Stealth & Parkour", "g_sofiaExemptBosses",     "0",   "0/1: Exempt bosses/super-soldiers from tactical AI" },
+	{ "Gameplay, AI, Stealth & Ballistics", "g_sofiaExemptBosses",     "0",   "0/1: Exempt bosses/super-soldiers from tactical AI" },
 	{ "Gameplay, AI, Stealth & Ballistics", "g_sofiaBallistics",       "1",   "0/1: Enhanced weapon ballistics (requires g_realism 1)" },
 
 	// World-Space Overlay, HUD & Visual Smoothing

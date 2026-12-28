@@ -802,4 +802,5 @@ typedef struct
 //
 
 qboolean AICast_Loadouts_ApplyToEnt( cast_state_t *cs, gentity_t *target, const char *loadoutName );
+void AICast_SofiaDeescalate( int entNum );
 

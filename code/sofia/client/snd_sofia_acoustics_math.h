@@ -1,7 +1,7 @@
 #ifndef SND_SOFIA_ACOUSTICS_MATH_H
 #define SND_SOFIA_ACOUSTICS_MATH_H
 
-#include <math.h>
+#include "../common/sofia_acoustic_shared_math.h"
 #include <stdint.h>
 
 typedef enum {
@@ -19,28 +19,7 @@ typedef struct {
 	float mixDuck;   /* [0.0, 1.0] lightweight sidechain duck for ambient beds */
 } sofiaConcussionState_t;
 
-/* ---- Core Safe Math ---- */
-
-static inline int SofiaAudio_IsFinite( float v ) {
-	return isfinite( v ) ? 1 : 0;
-}
-
-static inline float SofiaAudio_Clamp( float v, float lo, float hi ) {
-	if ( !SofiaAudio_IsFinite( v ) ) {
-		return lo;
-	}
-	if ( v < lo ) {
-		return lo;
-	}
-	if ( v > hi ) {
-		return hi;
-	}
-	return v;
-}
-
-static inline float SofiaAudio_Clamp01( float v ) {
-	return SofiaAudio_Clamp( v, 0.0f, 1.0f );
-}
+/* ---- Core Safe Math (SofiaAudio_IsFinite/Clamp/Clamp01 in sofia_acoustic_shared_math.h) ---- */
 
 static inline float SofiaAudio_SourceAudibility( float gain, float distance, float reference, float rolloff ) {
 	if ( reference <= 0.0f || distance <= reference || rolloff <= 0.0f ) {
@@ -82,66 +61,7 @@ static inline float SofiaAudio_CombineGainHF( float occlusionHF, float airHF, fl
 	return SofiaAudio_Clamp( o * a * c, 0.05f, 1.0f );
 }
 
-/* ---- 2. Doorway & Corner Diffraction ---- */
-
-static inline void SofiaAudio_CalcDiffractionOffset(
-	const float srcPos[3],
-	int centerBlocked,
-	const float probePos[4][3],
-	const float probeClear[4],
-	float maxShift,
-	float outOffset[3] ) {
-	float sumX = 0.0f, sumY = 0.0f, sumZ = 0.0f;
-	float weightSum = 0.0f;
-	float lenSq, len, scale;
-	int i;
-
-	if ( !outOffset ) {
-		return;
-	}
-	outOffset[0] = 0.0f;
-	outOffset[1] = 0.0f;
-	outOffset[2] = 0.0f;
-
-	if ( !centerBlocked || !srcPos || !probePos || !probeClear ||
-		 !SofiaAudio_IsFinite( maxShift ) || maxShift <= 0.0f ) {
-		return;
-	}
-
-	for ( i = 0; i < 4; i++ ) {
-		float w = SofiaAudio_Clamp01( probeClear[i] );
-		if ( w > 0.01f ) {
-			float dx = probePos[i][0] - srcPos[0];
-			float dy = probePos[i][1] - srcPos[1];
-			float dz = probePos[i][2] - srcPos[2];
-			if ( SofiaAudio_IsFinite( dx ) && SofiaAudio_IsFinite( dy ) && SofiaAudio_IsFinite( dz ) ) {
-				sumX += dx * w;
-				sumY += dy * w;
-				sumZ += dz * w;
-				weightSum += w;
-			}
-		}
-	}
-
-	if ( weightSum <= 0.01f ) {
-		return;
-	}
-
-	sumX /= weightSum;
-	sumY /= weightSum;
-	sumZ /= weightSum;
-
-	lenSq = sumX * sumX + sumY * sumY + sumZ * sumZ;
-	if ( lenSq <= 0.0001f ) {
-		return;
-	}
-	len = sqrtf( lenSq );
-	scale = ( len > maxShift ) ? ( maxShift / len ) : 1.0f;
-
-	outOffset[0] = sumX * scale;
-	outOffset[1] = sumY * scale;
-	outOffset[2] = sumZ * scale;
-}
+/* ---- 2. Doorway & Corner Diffraction (SofiaAudio_CalcDiffractionOffset in sofia_acoustic_shared_math.h) ---- */
 
 static inline void SofiaAudio_SmoothOffset3( float cur[3], const float target[3], float dt, float tau ) {
 	float a;

@@ -1,3 +1,6 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_AUDIO
+
 #ifdef USE_OPENAL
 
 #include "snd_sofia_occlusion.h"
@@ -12,19 +15,6 @@
 #define SOFIA_OCC_MIN_DIST 24.0f
 #define SOFIA_OCC_PROBE_OFFSET 24.0f
 #define SOFIA_OCC_DEBUG_INTERVAL 500
-
-/* Dynamic EFX function pointers resolved via qalGetProcAddress */
-typedef void( AL_APIENTRY *LPALGENFILTERS_SOFIA )( ALsizei n, ALuint *filters );
-typedef void( AL_APIENTRY *LPALDELETEFILTERS_SOFIA )( ALsizei n, const ALuint *filters );
-typedef ALboolean( AL_APIENTRY *LPALISFILTER_SOFIA )( ALuint filter );
-typedef void( AL_APIENTRY *LPALFILTERI_SOFIA )( ALuint filter, ALenum param, ALint value );
-typedef void( AL_APIENTRY *LPALFILTERF_SOFIA )( ALuint filter, ALenum param, ALfloat value );
-
-static LPALGENFILTERS_SOFIA qalGenFiltersSofia = NULL;
-static LPALDELETEFILTERS_SOFIA qalDeleteFiltersSofia = NULL;
-static LPALISFILTER_SOFIA qalIsFilterSofia = NULL;
-static LPALFILTERI_SOFIA qalFilteriSofia = NULL;
-static LPALFILTERF_SOFIA qalFilterfSofia = NULL;
 
 static cvar_t *s_sofiaOcclusion = NULL;
 static cvar_t *s_sofiaOcclusionStrength = NULL;
@@ -168,14 +158,7 @@ void S_SofiaOcc_Init( ALCdevice *device, int maxSources ) {
 		return;
 	}
 
-	qalGenFiltersSofia = (LPALGENFILTERS_SOFIA)qalGetProcAddress( "alGenFilters" );
-	qalDeleteFiltersSofia = (LPALDELETEFILTERS_SOFIA)qalGetProcAddress( "alDeleteFilters" );
-	qalIsFilterSofia = (LPALISFILTER_SOFIA)qalGetProcAddress( "alIsFilter" );
-	qalFilteriSofia = (LPALFILTERI_SOFIA)qalGetProcAddress( "alFilteri" );
-	qalFilterfSofia = (LPALFILTERF_SOFIA)qalGetProcAddress( "alFilterf" );
-
-	if ( !qalGenFiltersSofia || !qalDeleteFiltersSofia || !qalIsFilterSofia ||
-		 !qalFilteriSofia || !qalFilterfSofia ) {
+	if ( !S_SofiaEFX_LoadFilters() ) {
 		Com_Printf( "Sofia Audio: EFX filter symbols unavailable, using gain fallback\n" );
 		S_SofiaOcc_Shutdown();
 		return;
@@ -184,20 +167,20 @@ void S_SofiaOcc_Init( ALCdevice *device, int maxSources ) {
 	qalGetError();
 	for ( i = 0; i < maxSources; i++ ) {
 		ALuint f = 0;
-		qalGenFiltersSofia( 1, &f );
+		g_sofiaEFX.GenFilters( 1, &f );
 		err = qalGetError();
 		if ( err != AL_NO_ERROR || f == 0 ) {
 			break;
 		}
-		qalFilteriSofia( f, AL_FILTER_TYPE, AL_FILTER_LOWPASS );
+		g_sofiaEFX.Filteri( f, AL_FILTER_TYPE, AL_FILTER_LOWPASS );
 		err = qalGetError();
 		if ( err != AL_NO_ERROR ) {
-			qalDeleteFiltersSofia( 1, &f );
+			g_sofiaEFX.DeleteFilters( 1, &f );
 			qalGetError();
 			break;
 		}
-		qalFilterfSofia( f, AL_LOWPASS_GAIN, 1.0f );
-		qalFilterfSofia( f, AL_LOWPASS_GAINHF, 1.0f );
+		g_sofiaEFX.Filterf( f, AL_LOWPASS_GAIN, 1.0f );
+		g_sofiaEFX.Filterf( f, AL_LOWPASS_GAINHF, 1.0f );
 		qalGetError();
 
 		g_occSlots[i].filter = f;
@@ -224,11 +207,11 @@ void S_SofiaOcc_Shutdown( void ) {
 		qalGetError();
 	}
 
-	if ( qalDeleteFiltersSofia && qalIsFilterSofia ) {
+	if ( g_sofiaEFX.DeleteFilters && g_sofiaEFX.IsFilter ) {
 		for ( i = 0; i < g_occNumSlots; i++ ) {
 			if ( g_occSlots[i].hasFilter && g_occSlots[i].filter != 0 ) {
-				if ( qalIsFilterSofia( g_occSlots[i].filter ) ) {
-					qalDeleteFiltersSofia( 1, &g_occSlots[i].filter );
+				if ( g_sofiaEFX.IsFilter( g_occSlots[i].filter ) ) {
+					g_sofiaEFX.DeleteFilters( 1, &g_occSlots[i].filter );
 				}
 			}
 		}
@@ -241,11 +224,7 @@ void S_SofiaOcc_Shutdown( void ) {
 	memset( g_occSlots, 0, sizeof( g_occSlots ) );
 	g_occNumSlots = 0;
 	g_occEFXAvailable = qfalse;
-	qalGenFiltersSofia = NULL;
-	qalDeleteFiltersSofia = NULL;
-	qalIsFilterSofia = NULL;
-	qalFilteriSofia = NULL;
-	qalFilterfSofia = NULL;
+	S_SofiaEFX_Unload();
 }
 
 qboolean S_SofiaOcc_IsEFXAvailable( void ) {
@@ -321,7 +300,7 @@ void S_SofiaOcc_SetDirectGainHF( int srcIndex, ALuint alSource, float gainHF ) {
 		return;
 	}
 	if ( !slot->filterAttached || fabsf( clamped - slot->lastGainHF ) > 0.002f ) {
-		qalFilterfSofia( slot->filter, AL_LOWPASS_GAINHF, clamped );
+		g_sofiaEFX.Filterf( slot->filter, AL_LOWPASS_GAINHF, clamped );
 		slot->lastGainHF = clamped;
 	}
 	if ( !slot->filterAttached ) {
@@ -512,11 +491,11 @@ static float SofiaOcc_ApplyToSource( int srcIndex, ALuint alSource, float occ, i
 		SofiaOcc_CalcLowpassParams( occ, strength, inWater, &gain, &gainHF );
 
 		if ( !slot->filterAttached || fabsf( gain - slot->lastGain ) > 0.002f ) {
-			qalFilterfSofia( slot->filter, AL_LOWPASS_GAIN, gain );
+			g_sofiaEFX.Filterf( slot->filter, AL_LOWPASS_GAIN, gain );
 			slot->lastGain = gain;
 		}
 		if ( !slot->filterAttached || fabsf( gainHF - slot->lastGainHF ) > 0.002f ) {
-			qalFilterfSofia( slot->filter, AL_LOWPASS_GAINHF, gainHF );
+			g_sofiaEFX.Filterf( slot->filter, AL_LOWPASS_GAINHF, gainHF );
 			slot->lastGainHF = gainHF;
 		}
 		if ( !slot->filterAttached ) {
@@ -612,3 +591,7 @@ float S_SofiaOcc_UpdateSource( int srcIndex, ALuint alSource,
 }
 
 #endif /* USE_OPENAL */
+
+#else
+typedef int sofia_snd_occlusion_empty_tu;
+#endif

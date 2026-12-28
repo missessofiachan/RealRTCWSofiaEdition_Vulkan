@@ -1,48 +1,8 @@
 #ifndef SND_SOFIA_REVERB_H
 #define SND_SOFIA_REVERB_H
 
-#include "../../client/qal.h"
-
-/* Guard EFX constants in case <AL/efx.h> is not included */
-#ifndef AL_AUXILIARY_SEND_FILTER
-#define AL_AUXILIARY_SEND_FILTER 0x20006
-#endif
-#ifndef AL_EFFECT_TYPE
-#define AL_EFFECT_TYPE 0x8001
-#endif
-#ifndef AL_EFFECT_NULL
-#define AL_EFFECT_NULL 0x0000
-#endif
-#ifndef AL_EFFECT_REVERB
-#define AL_EFFECT_REVERB 0x0001
-#endif
-#ifndef AL_EFFECT_EAXREVERB
-#define AL_EFFECT_EAXREVERB 0x8000
-#endif
-#ifndef AL_EFFECTSLOT_EFFECT
-#define AL_EFFECTSLOT_EFFECT 0x0001
-#endif
-#ifndef AL_EFFECTSLOT_GAIN
-#define AL_EFFECTSLOT_GAIN 0x0002
-#endif
-#ifndef AL_EFFECTSLOT_NULL
-#define AL_EFFECTSLOT_NULL 0x0000
-#endif
-#ifndef AL_FILTER_TYPE
-#define AL_FILTER_TYPE 0x8001
-#endif
-#ifndef AL_FILTER_NULL
-#define AL_FILTER_NULL 0x0000
-#endif
-#ifndef AL_FILTER_LOWPASS
-#define AL_FILTER_LOWPASS 0x0001
-#endif
-#ifndef AL_LOWPASS_GAIN
-#define AL_LOWPASS_GAIN 0x0001
-#endif
-#ifndef AL_LOWPASS_GAINHF
-#define AL_LOWPASS_GAINHF 0x0002
-#endif
+#include "../sofia_config.h"
+#include "snd_sofia_efx.h"
 
 /* EAXREVERB & REVERB property constants */
 #ifndef AL_EAXREVERB_DENSITY
@@ -78,6 +38,7 @@
 #define AL_REVERB_ROOM_ROLLOFF_FACTOR 0x000C
 #endif
 
+#if USE_SOFIA_AUDIO
 void S_SofiaRev_RegisterCvars( void );
 void S_SofiaRev_Init( ALCdevice *device, int maxSources );
 void S_SofiaRev_Shutdown( void );
@@ -89,5 +50,16 @@ void S_SofiaRev_ZeroSlotGain( void );
 void S_SofiaRev_UpdateEnvironment( const vec3_t listenerPos, int inWater, int nowMs, float dt );
 void S_SofiaRev_DetachSource( int srcIndex, ALuint alSource );
 void S_SofiaRev_UpdateSource( int srcIndex, ALuint alSource, float roleWeight, float occlusion );
+#else
+static inline void S_SofiaRev_RegisterCvars( void ) {}
+static inline void S_SofiaRev_Init( ALCdevice *device, int maxSources ) { (void)device; (void)maxSources; }
+static inline void S_SofiaRev_Shutdown( void ) {}
+static inline qboolean S_SofiaRev_IsEnabled( void ) { return qfalse; }
+static inline qboolean S_SofiaRev_CheckDisabledTransition( void ) { return qfalse; }
+static inline void S_SofiaRev_ZeroSlotGain( void ) {}
+static inline void S_SofiaRev_UpdateEnvironment( const vec3_t listenerPos, int inWater, int nowMs, float dt ) { (void)listenerPos; (void)inWater; (void)nowMs; (void)dt; }
+static inline void S_SofiaRev_DetachSource( int srcIndex, ALuint alSource ) { (void)srcIndex; (void)alSource; }
+static inline void S_SofiaRev_UpdateSource( int srcIndex, ALuint alSource, float roleWeight, float occlusion ) { (void)srcIndex; (void)alSource; (void)roleWeight; (void)occlusion; }
+#endif
 
 #endif /* SND_SOFIA_REVERB_H */

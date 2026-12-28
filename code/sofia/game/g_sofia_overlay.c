@@ -1,3 +1,6 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_OVERLAY
+
 #include "g_local.h"
 #include "g_survival.h"
 #include "g_sofia_overlay.h"
@@ -49,8 +52,6 @@ static int g_nextMarkerTime = 0;
 static int g_lastOverlayLevelTime = 0;
 static int g_lastMarkerSendTime = 0;
 static char g_lastMarkerBuf[SOFIA_MARKER_BUF_SIZE] = "";
-static char g_lastRpcState[256] = "";
-static int g_campaignKills = 0;
 static qboolean g_markerForceSync = qtrue;
 
 static vmCvar_t g_sofiaOverlayMaxDist;
@@ -85,8 +86,6 @@ void G_SofiaOverlayInit( void ) {
 	g_lastOverlayLevelTime = 0;
 	g_lastMarkerSendTime = 0;
 	g_lastMarkerBuf[0] = '\0';
-	g_lastRpcState[0] = '\0';
-	g_campaignKills = 0;
 	g_markerForceSync = qtrue;
 	G_SofiaOverlayUpdateCvars();
 }
@@ -500,8 +499,6 @@ void G_SendSofiaMarkers( void ) {
 		g_nextMarkerTime = 0;
 		g_lastMarkerSendTime = 0;
 		g_markerForceSync = qtrue;
-		g_lastRpcState[0] = '\0';
-	g_campaignKills = 0;
 	}
 	g_lastOverlayLevelTime = level.time;
 
@@ -815,48 +812,8 @@ void G_SendSofiaMarkers( void ) {
 		g_markerForceSync = qfalse;
 		trap_SendServerCommand( -1, va( "sofia_markers %s", buf ) );
 	}
-
-	/* Update Discord RPC telemetry cvar only when state changes */
-	{
-		char map[64] = "";
-		char rpcBuf[256];
-		const char *weap = "None";
-		int hp = 0, secF = 0, treasF = 0, isSurv = 0, wave = 0, kills = 0, score = 0;
-
-		trap_Cvar_VariableStringBuffer( "mapname", map, sizeof( map ) );
-		if ( pl->inuse && pl->client ) {
-			gitem_t *it = BG_FindItemForWeapon( pl->client->ps.weapon );
-			hp = pl->health > 0 ? pl->health : 0;
-			secF = pl->numSecretsFound;
-			score = pl->client->ps.persistant[PERS_SCORE];
-			kills = g_campaignKills;
-			if ( it && it->pickup_name ) {
-				weap = it->pickup_name;
-			}
-		}
-
-		treasF = level.numTreasure - remTreas;
-		if ( treasF < 0 ) {
-			treasF = 0;
-		}
-		if ( isSurvival ) {
-			isSurv = 1;
-			wave = svParams.waveCount;
-			kills = svParams.survivalKillCount;
-		}
-
-		Com_sprintf( rpcBuf, sizeof( rpcBuf ), "%s|%d|%s|%d|%d|%d|%d|%d|%d|%d|%d",
-					 map, hp, weap, secF, level.numSecrets, treasF, level.numTreasure, isSurv, wave, kills, score );
-		if ( strcmp( rpcBuf, g_lastRpcState ) != 0 ) {
-			Q_strncpyz( g_lastRpcState, rpcBuf, sizeof( g_lastRpcState ) );
-			trap_Cvar_Set( "cl_sofiaRpcState", rpcBuf );
-		}
-	}
 }
 
-void G_SofiaOverlay_OnCampaignKill( gentity_t *self, gentity_t *attacker ) {
-	if ( self && self->client && self->client->ps.pm_type != PM_DEAD &&
-		 attacker && attacker->client && !attacker->aiCharacter ) {
-		g_campaignKills++;
-	}
-}
+#else
+typedef int sofia_g_overlay_empty_tu;
+#endif

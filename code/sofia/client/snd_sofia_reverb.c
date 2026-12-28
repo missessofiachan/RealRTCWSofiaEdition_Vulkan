@@ -1,3 +1,6 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_AUDIO
+
 #ifdef USE_OPENAL
 
 #include "snd_sofia_reverb.h"
@@ -12,43 +15,6 @@
 #define SOFIA_REV_MOVE_THRESH_SQ ( 16.0f * 16.0f )
 #define SOFIA_REV_TELEPORT_THRESH_SQ ( 256.0f * 256.0f )
 #define SOFIA_REV_DEBUG_MS 500
-
-/* Dynamic EFX effect/slot/filter function pointers */
-typedef void( AL_APIENTRY *LPALGENEFFECTS_REV )( ALsizei n, ALuint *effects );
-typedef void( AL_APIENTRY *LPALDELETEEFFECTS_REV )( ALsizei n, const ALuint *effects );
-typedef ALboolean( AL_APIENTRY *LPALISEFFECT_REV )( ALuint effect );
-typedef void( AL_APIENTRY *LPALEFFECTI_REV )( ALuint effect, ALenum param, ALint value );
-typedef void( AL_APIENTRY *LPALEFFECTF_REV )( ALuint effect, ALenum param, ALfloat value );
-
-typedef void( AL_APIENTRY *LPALGENAUXEFFECTSLOTS_REV )( ALsizei n, ALuint *slots );
-typedef void( AL_APIENTRY *LPALDELETEAUXEFFECTSLOTS_REV )( ALsizei n, const ALuint *slots );
-typedef ALboolean( AL_APIENTRY *LPALISAUXEFFECTSLOT_REV )( ALuint slot );
-typedef void( AL_APIENTRY *LPALAUXEFFECTSLOTI_REV )( ALuint slot, ALenum param, ALint value );
-typedef void( AL_APIENTRY *LPALAUXEFFECTSLOTF_REV )( ALuint slot, ALenum param, ALfloat value );
-
-typedef void( AL_APIENTRY *LPALGENFILTERS_REV )( ALsizei n, ALuint *filters );
-typedef void( AL_APIENTRY *LPALDELETEFILTERS_REV )( ALsizei n, const ALuint *filters );
-typedef ALboolean( AL_APIENTRY *LPALISFILTER_REV )( ALuint filter );
-typedef void( AL_APIENTRY *LPALFILTERI_REV )( ALuint filter, ALenum param, ALint value );
-typedef void( AL_APIENTRY *LPALFILTERF_REV )( ALuint filter, ALenum param, ALfloat value );
-
-static LPALGENEFFECTS_REV qalGenEffectsRev = NULL;
-static LPALDELETEEFFECTS_REV qalDeleteEffectsRev = NULL;
-static LPALISEFFECT_REV qalIsEffectRev = NULL;
-static LPALEFFECTI_REV qalEffectiRev = NULL;
-static LPALEFFECTF_REV qalEffectfRev = NULL;
-
-static LPALGENAUXEFFECTSLOTS_REV qalGenAuxSlotsRev = NULL;
-static LPALDELETEAUXEFFECTSLOTS_REV qalDeleteAuxSlotsRev = NULL;
-static LPALISAUXEFFECTSLOT_REV qalIsAuxSlotRev = NULL;
-static LPALAUXEFFECTSLOTI_REV qalAuxSlotiRev = NULL;
-static LPALAUXEFFECTSLOTF_REV qalAuxSlotfRev = NULL;
-
-static LPALGENFILTERS_REV qalGenFiltersRev = NULL;
-static LPALDELETEFILTERS_REV qalDeleteFiltersRev = NULL;
-static LPALISFILTER_REV qalIsFilterRev = NULL;
-static LPALFILTERI_REV qalFilteriRev = NULL;
-static LPALFILTERF_REV qalFilterfRev = NULL;
 
 static cvar_t *s_sofiaReverb = NULL;
 static cvar_t *s_sofiaReverbStrength = NULL;
@@ -127,7 +93,7 @@ static void SofiaRev_UploadParams( const sofiaRevParams_t *p ) {
 #define REV_SETF( param, field ) \
 	do { \
 		if ( full || fabsf( p->field - prev->field ) > 0.002f ) { \
-			qalEffectfRev( g_revEffect, ( param ), p->field ); \
+			g_sofiaEFX.Effectf( g_revEffect, ( param ), p->field ); \
 		} \
 	} while ( 0 )
 
@@ -164,10 +130,10 @@ static void SofiaRev_UploadParams( const sofiaRevParams_t *p ) {
 #undef REV_SETF
 
 	if ( full ) {
-		qalAuxSlotiRev( g_revAuxSlot, AL_EFFECTSLOT_EFFECT, (ALint)g_revEffect );
+		g_sofiaEFX.AuxSloti( g_revAuxSlot, AL_EFFECTSLOT_EFFECT, (ALint)g_revEffect );
 	}
 	if ( full || fabsf( g_revLastAuxGain - 1.0f ) > 0.002f ) {
-		qalAuxSlotfRev( g_revAuxSlot, AL_EFFECTSLOT_GAIN, 1.0f );
+		g_sofiaEFX.AuxSlotf( g_revAuxSlot, AL_EFFECTSLOT_GAIN, 1.0f );
 		g_revLastAuxGain = 1.0f;
 	}
 	qalGetError();
@@ -215,46 +181,26 @@ void S_SofiaRev_Init( ALCdevice *device, int maxSources ) {
 		return;
 	}
 
-	qalGenEffectsRev = (LPALGENEFFECTS_REV)qalGetProcAddress( "alGenEffects" );
-	qalDeleteEffectsRev = (LPALDELETEEFFECTS_REV)qalGetProcAddress( "alDeleteEffects" );
-	qalIsEffectRev = (LPALISEFFECT_REV)qalGetProcAddress( "alIsEffect" );
-	qalEffectiRev = (LPALEFFECTI_REV)qalGetProcAddress( "alEffecti" );
-	qalEffectfRev = (LPALEFFECTF_REV)qalGetProcAddress( "alEffectf" );
-
-	qalGenAuxSlotsRev = (LPALGENAUXEFFECTSLOTS_REV)qalGetProcAddress( "alGenAuxiliaryEffectSlots" );
-	qalDeleteAuxSlotsRev = (LPALDELETEAUXEFFECTSLOTS_REV)qalGetProcAddress( "alDeleteAuxiliaryEffectSlots" );
-	qalIsAuxSlotRev = (LPALISAUXEFFECTSLOT_REV)qalGetProcAddress( "alIsAuxiliaryEffectSlot" );
-	qalAuxSlotiRev = (LPALAUXEFFECTSLOTI_REV)qalGetProcAddress( "alAuxiliaryEffectSloti" );
-	qalAuxSlotfRev = (LPALAUXEFFECTSLOTF_REV)qalGetProcAddress( "alAuxiliaryEffectSlotf" );
-
-	qalGenFiltersRev = (LPALGENFILTERS_REV)qalGetProcAddress( "alGenFilters" );
-	qalDeleteFiltersRev = (LPALDELETEFILTERS_REV)qalGetProcAddress( "alDeleteFilters" );
-	qalIsFilterRev = (LPALISFILTER_REV)qalGetProcAddress( "alIsFilter" );
-	qalFilteriRev = (LPALFILTERI_REV)qalGetProcAddress( "alFilteri" );
-	qalFilterfRev = (LPALFILTERF_REV)qalGetProcAddress( "alFilterf" );
-
-	if ( !qalGenEffectsRev || !qalDeleteEffectsRev || !qalIsEffectRev || !qalEffectiRev || !qalEffectfRev ||
-		 !qalGenAuxSlotsRev || !qalDeleteAuxSlotsRev || !qalIsAuxSlotRev || !qalAuxSlotiRev || !qalAuxSlotfRev ||
-		 !qalGenFiltersRev || !qalDeleteFiltersRev || !qalIsFilterRev || !qalFilteriRev || !qalFilterfRev ) {
+	if ( !S_SofiaEFX_LoadEffects() ) {
 		Com_Printf( "Sofia Audio: EFX reverb symbols unavailable, reverb disabled\n" );
 		S_SofiaRev_Shutdown();
 		return;
 	}
 
 	qalGetError();
-	qalGenEffectsRev( 1, &g_revEffect );
+	g_sofiaEFX.GenEffects( 1, &g_revEffect );
 	err = qalGetError();
 	if ( err != AL_NO_ERROR || g_revEffect == 0 ) {
 		S_SofiaRev_Shutdown();
 		return;
 	}
 
-	qalEffectiRev( g_revEffect, AL_EFFECT_TYPE, AL_EFFECT_EAXREVERB );
+	g_sofiaEFX.Effecti( g_revEffect, AL_EFFECT_TYPE, AL_EFFECT_EAXREVERB );
 	err = qalGetError();
 	if ( err == AL_NO_ERROR ) {
 		g_revIsEAX = qtrue;
 	} else {
-		qalEffectiRev( g_revEffect, AL_EFFECT_TYPE, AL_EFFECT_REVERB );
+		g_sofiaEFX.Effecti( g_revEffect, AL_EFFECT_TYPE, AL_EFFECT_REVERB );
 		err = qalGetError();
 		if ( err != AL_NO_ERROR ) {
 			Com_Printf( "Sofia Audio: Neither EAXREVERB nor REVERB supported, reverb disabled\n" );
@@ -264,14 +210,14 @@ void S_SofiaRev_Init( ALCdevice *device, int maxSources ) {
 		g_revIsEAX = qfalse;
 	}
 
-	qalGenAuxSlotsRev( 1, &g_revAuxSlot );
+	g_sofiaEFX.GenAuxSlots( 1, &g_revAuxSlot );
 	err = qalGetError();
 	if ( err != AL_NO_ERROR || g_revAuxSlot == 0 ) {
 		S_SofiaRev_Shutdown();
 		return;
 	}
 
-	qalAuxSlotiRev( g_revAuxSlot, AL_EFFECTSLOT_EFFECT, (ALint)g_revEffect );
+	g_sofiaEFX.AuxSloti( g_revAuxSlot, AL_EFFECTSLOT_EFFECT, (ALint)g_revEffect );
 	err = qalGetError();
 	if ( err != AL_NO_ERROR ) {
 		S_SofiaRev_Shutdown();
@@ -280,20 +226,20 @@ void S_SofiaRev_Init( ALCdevice *device, int maxSources ) {
 
 	for ( i = 0; i < maxSources; i++ ) {
 		ALuint f = 0;
-		qalGenFiltersRev( 1, &f );
+		g_sofiaEFX.GenFilters( 1, &f );
 		err = qalGetError();
 		if ( err != AL_NO_ERROR || f == 0 ) {
 			break;
 		}
-		qalFilteriRev( f, AL_FILTER_TYPE, AL_FILTER_LOWPASS );
+		g_sofiaEFX.Filteri( f, AL_FILTER_TYPE, AL_FILTER_LOWPASS );
 		err = qalGetError();
 		if ( err != AL_NO_ERROR ) {
-			qalDeleteFiltersRev( 1, &f );
+			g_sofiaEFX.DeleteFilters( 1, &f );
 			qalGetError();
 			break;
 		}
-		qalFilterfRev( f, AL_LOWPASS_GAIN, 1.0f );
-		qalFilterfRev( f, AL_LOWPASS_GAINHF, 1.0f );
+		g_sofiaEFX.Filterf( f, AL_LOWPASS_GAIN, 1.0f );
+		g_sofiaEFX.Filterf( f, AL_LOWPASS_GAINHF, 1.0f );
 		qalGetError();
 
 		g_revSlots[i].sendFilter = f;
@@ -320,29 +266,29 @@ void S_SofiaRev_Shutdown( void ) {
 		qalGetError();
 	}
 
-	if ( qalAuxSlotiRev && g_revAuxSlot != 0 ) {
-		qalAuxSlotiRev( g_revAuxSlot, AL_EFFECTSLOT_EFFECT, AL_EFFECT_NULL );
+	if ( g_sofiaEFX.AuxSloti && g_revAuxSlot != 0 ) {
+		g_sofiaEFX.AuxSloti( g_revAuxSlot, AL_EFFECTSLOT_EFFECT, AL_EFFECT_NULL );
 	}
 
-	if ( qalDeleteFiltersRev && qalIsFilterRev ) {
+	if ( g_sofiaEFX.DeleteFilters && g_sofiaEFX.IsFilter ) {
 		for ( i = 0; i < g_revNumSlots; i++ ) {
 			if ( g_revSlots[i].hasFilter && g_revSlots[i].sendFilter != 0 ) {
-				if ( qalIsFilterRev( g_revSlots[i].sendFilter ) ) {
-					qalDeleteFiltersRev( 1, &g_revSlots[i].sendFilter );
+				if ( g_sofiaEFX.IsFilter( g_revSlots[i].sendFilter ) ) {
+					g_sofiaEFX.DeleteFilters( 1, &g_revSlots[i].sendFilter );
 				}
 			}
 		}
 	}
 
-	if ( qalDeleteAuxSlotsRev && qalIsAuxSlotRev && g_revAuxSlot != 0 ) {
-		if ( qalIsAuxSlotRev( g_revAuxSlot ) ) {
-			qalDeleteAuxSlotsRev( 1, &g_revAuxSlot );
+	if ( g_sofiaEFX.DeleteAuxSlots && g_sofiaEFX.IsAuxSlot && g_revAuxSlot != 0 ) {
+		if ( g_sofiaEFX.IsAuxSlot( g_revAuxSlot ) ) {
+			g_sofiaEFX.DeleteAuxSlots( 1, &g_revAuxSlot );
 		}
 	}
 
-	if ( qalDeleteEffectsRev && qalIsEffectRev && g_revEffect != 0 ) {
-		if ( qalIsEffectRev( g_revEffect ) ) {
-			qalDeleteEffectsRev( 1, &g_revEffect );
+	if ( g_sofiaEFX.DeleteEffects && g_sofiaEFX.IsEffect && g_revEffect != 0 ) {
+		if ( g_sofiaEFX.IsEffect( g_revEffect ) ) {
+			g_sofiaEFX.DeleteEffects( 1, &g_revEffect );
 		}
 	}
 
@@ -359,22 +305,7 @@ void S_SofiaRev_Shutdown( void ) {
 	g_revHasUploaded = qfalse;
 	g_revLastAuxGain = -1.0f;
 	g_revHasProbed = qfalse;
-
-	qalGenEffectsRev = NULL;
-	qalDeleteEffectsRev = NULL;
-	qalIsEffectRev = NULL;
-	qalEffectiRev = NULL;
-	qalEffectfRev = NULL;
-	qalGenAuxSlotsRev = NULL;
-	qalDeleteAuxSlotsRev = NULL;
-	qalIsAuxSlotRev = NULL;
-	qalAuxSlotiRev = NULL;
-	qalAuxSlotfRev = NULL;
-	qalGenFiltersRev = NULL;
-	qalDeleteFiltersRev = NULL;
-	qalIsFilterRev = NULL;
-	qalFilteriRev = NULL;
-	qalFilterfRev = NULL;
+	S_SofiaEFX_Unload();
 }
 
 qboolean S_SofiaRev_IsEnabled( void ) {
@@ -389,8 +320,8 @@ qboolean S_SofiaRev_CheckDisabledTransition( void ) {
 }
 
 void S_SofiaRev_ZeroSlotGain( void ) {
-	if ( g_revAvailable && qalAuxSlotfRev && g_revAuxSlot != 0 ) {
-		qalAuxSlotfRev( g_revAuxSlot, AL_EFFECTSLOT_GAIN, 0.0f );
+	if ( g_revAvailable && g_sofiaEFX.AuxSlotf && g_revAuxSlot != 0 ) {
+		g_sofiaEFX.AuxSlotf( g_revAuxSlot, AL_EFFECTSLOT_GAIN, 0.0f );
 		g_revLastAuxGain = 0.0f;
 		qalGetError();
 	}
@@ -517,8 +448,8 @@ void S_SofiaRev_UpdateSource( int srcIndex, ALuint alSource, float roleWeight, f
 	if ( !slot->sendAttached ||
 		 fabsf( sendGain - slot->lastSendGain ) > 0.002f ||
 		 fabsf( sendGainHF - slot->lastSendGainHF ) > 0.002f ) {
-		qalFilterfRev( slot->sendFilter, AL_LOWPASS_GAIN, sendGain );
-		qalFilterfRev( slot->sendFilter, AL_LOWPASS_GAINHF, sendGainHF );
+		g_sofiaEFX.Filterf( slot->sendFilter, AL_LOWPASS_GAIN, sendGain );
+		g_sofiaEFX.Filterf( slot->sendFilter, AL_LOWPASS_GAINHF, sendGainHF );
 		slot->lastSendGain = sendGain;
 		slot->lastSendGainHF = sendGainHF;
 	}
@@ -530,3 +461,7 @@ void S_SofiaRev_UpdateSource( int srcIndex, ALuint alSource, float roleWeight, f
 }
 
 #endif /* USE_OPENAL */
+
+#else
+typedef int sofia_snd_reverb_empty_tu;
+#endif

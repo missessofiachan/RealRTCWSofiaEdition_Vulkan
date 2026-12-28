@@ -1,4 +1,8 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_STEALTH
+
 #include "g_local.h"
+#include "g_sofia_common.h"
 #include "../qcommon/qfiles.h"
 #include "../botlib/botlib.h"
 #include "../botlib/be_aas.h"
@@ -64,7 +68,7 @@ static vmCvar_t g_sofiaStealth;
 static vmCvar_t g_sofiaExemptBosses;
 static qboolean g_sofiaStealthCvarInit = qfalse;
 
-extern void AICast_SofiaDeescalate( int entNum );
+/* AICast_SofiaDeescalate is declared in ai_cast.h */
 
 static void G_SofiaStealthEnsureCvar( void ) {
 	if ( !g_sofiaStealthCvarInit ) {
@@ -105,40 +109,14 @@ static void SofiaStealth_SyncTimers( void ) {
 }
 
 static qboolean SofiaStealth_IsBossOrSpecial( const gentity_t *ent ) {
-	if ( !g_sofiaExemptBosses.integer || !ent ) {
+	if ( !g_sofiaExemptBosses.integer ) {
 		return qfalse;
 	}
-	switch ( ent->aiCharacter ) {
-	case AICHAR_ZOMBIE:
-	case AICHAR_ZOMBIE_SURV:
-	case AICHAR_ZOMBIE_GHOST:
-	case AICHAR_ZOMBIE_FLAME:
-	case AICHAR_WARZOMBIE:
-	case AICHAR_LOPER:
-	case AICHAR_LOPER_SPECIAL:
-	case AICHAR_PROTOSOLDIER:
-	case AICHAR_SUPERSOLDIER:
-	case AICHAR_SUPERSOLDIER_LAB:
-	case AICHAR_HEINRICH:
-	case AICHAR_HELGA:
-	case AICHAR_DOG:
-	case AICHAR_XSHEPHERD:
-	case AICHAR_FLESH:
-		return qtrue;
-	default:
-		return qfalse;
-	}
+	return ( G_Sofia_IsMindlessOrBeast( ent ) || G_Sofia_IsBossOrSpecial( ent, qtrue ) ) ? qtrue : qfalse;
 }
 
 static qboolean SofiaStealth_IsActionAllowed( int entNum ) {
-	cast_state_t *cs = AICast_GetCastState( entNum );
-	if ( !cs || !cs->bs ) {
-		return qfalse;
-	}
-	if ( cs->aiFlags & AIFL_DENYACTION ) {
-		return qfalse;
-	}
-	return qtrue;
+	return G_Sofia_IsActionAllowed( entNum );
 }
 
 static qboolean SofiaStealth_IsSilencedWeapon( int weapon ) {
@@ -249,7 +227,7 @@ void G_SofiaStealth_OnGunfire( gentity_t *shooter, int weapon ) {
 		gentity_t *ent = &g_entities[i];
 		sofiaStealthState_t *st = &g_stealth[i];
 		vec3_t listenerEye;
-		trace_t tr;
+		/* trace_t unused */
 		int blocked;
 		float distSq, dist, rad;
 
@@ -327,7 +305,7 @@ void G_SofiaStealth_OnGunfire( gentity_t *shooter, int weapon ) {
 
 // TODO: Shootable lights (OnLightBroken)
 
-/* Resolve active map sun direction once at level init from BSP sky shaders + scripts/*.shader */
+/* Resolve active map sun direction once at level init from BSP sky shaders + scripts .shader */
 static void SofiaStealth_ResolveMapSun( void ) {
 	char mapname[64];
 	char bspPath[128];
@@ -504,7 +482,7 @@ static float G_SofiaStealth_SampleDynamicLights( const gentity_t *pl ) {
 			radius = 512.0f;
 		}
 
-		dist = VectorDistance( ent->r.currentOrigin, plCenter );
+		dist = VectorDistance( (float *)ent->r.currentOrigin, (float *)plCenter );
 		if ( dist >= radius ) {
 			continue;
 		}
@@ -719,7 +697,7 @@ void G_SofiaStealth_OnDistractionLure( const vec3_t impactPos, int surfFlags, fl
 		if ( !cs || cs->aiState >= AISTATE_COMBAT || cs->aiFlags & AIFL_NO_FLAME_DAMAGE ) {
 			continue;
 		}
-		dist = VectorDistance( impactPos, ent->r.currentOrigin );
+		dist = VectorDistance( (float *)impactPos, ent->r.currentOrigin );
 		if ( dist > lureRadius || dist >= bestDist ) {
 			continue;
 		}
@@ -881,3 +859,7 @@ qboolean G_SofiaStealth_IsPlayerInShadowOrSilent( const gentity_t *pl ) {
 	}
 	return qfalse;
 }
+
+#else
+typedef int sofia_g_stealth_empty_tu;
+#endif

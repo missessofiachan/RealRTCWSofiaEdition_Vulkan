@@ -1552,7 +1552,7 @@ if [[ "${RUN_TESTS}" -eq 1 ]]; then
       test_bin="${TEST_TMP}/${test_name}"
       test_log="${TEST_TMP}/${test_name}.log"
       t_t="$(now_ms)"
-      if "${BASE_CC}" "${TEST_CFLAGS[@]}" "${test_src}" -o "${test_bin}" -lm >"${test_log}" 2>&1 && \
+      if "${BASE_CC}" "${TEST_CFLAGS[@]}" -I"${SCRIPT_DIR}/code" -I"${SCRIPT_DIR}/code/sofia/qcommon" "${test_src}" -o "${test_bin}" "${SCRIPT_DIR}/.deps/zlib-ng/build/libz.a" -lm >"${test_log}" 2>&1 && \
          ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0:halt_on_error=1}" \
          UBSAN_OPTIONS="${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}" \
          "${test_bin}" >>"${test_log}" 2>&1; then

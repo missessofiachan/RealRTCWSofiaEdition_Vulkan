@@ -1,3 +1,6 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_OVERLAY
+
 #include "cg_local.h"
 #include "../ui/ui_shared.h"
 #include "cg_sofia_overlay.h"
@@ -245,3 +248,7 @@ void CG_DrawSofiaOverlay( void ) {
 		}
 	}
 }
+
+#else
+typedef int sofia_cg_overlay_empty_tu;
+#endif

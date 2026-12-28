@@ -1,3 +1,6 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_AUDIO
+
 #if defined( __linux__ ) && !defined( _GNU_SOURCE )
 #define _GNU_SOURCE
 #endif
@@ -421,4 +424,8 @@ qboolean S_SofiaAcousticsWorker_TryConsume( sofiaAcousticResultPacket_t *outResu
 	return qfalse;
 }
 
+#endif
+
+#else
+typedef int sofia_snd_worker_empty_tu;
 #endif

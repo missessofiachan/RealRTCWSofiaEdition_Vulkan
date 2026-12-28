@@ -1,3 +1,6 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_PROFILER
+
 #include "../../qcommon/q_shared.h"
 #include "../../qcommon/qcommon.h"
 #include "com_sofia_profiler.h"
@@ -539,3 +542,7 @@ void Com_SofiaProfiler_RecordStorageRead( uint32_t durationUs, uint32_t bytes, q
 		fromPk3 ? 1 : 0,
 		filename );
 }
+
+#else
+typedef int sofia_com_profiler_empty_tu;
+#endif

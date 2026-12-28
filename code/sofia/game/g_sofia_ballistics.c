@@ -1,3 +1,6 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_BALLISTICS
+
 #include "../../game/g_local.h"
 #include "g_sofia_ai.h"
 #include "g_sofia_ballistics.h"
@@ -34,7 +37,7 @@ static qboolean G_SofiaBallistics_Enabled( void ) {
 	return ( g_realism.integer != 0 && g_sofiaBallistics.integer != 0 ) ? qtrue : qfalse;
 }
 
-extern qboolean Bullet_Fire_Extended( gentity_t *source, gentity_t *attacker, vec3_t start, vec3_t end, float spread, int damage, int recursion );
+/* Bullet_Fire_Extended is declared in g_local.h */
 
 sofiaBallisticWeapon_t G_SofiaBallistics_MapWeapon( int weapon ) {
 	switch ( weapon ) {
@@ -226,3 +229,7 @@ void G_SofiaBallistics_Tick( void ) {
 		}
 	}
 }
+
+#else
+typedef int sofia_g_ballistics_empty_tu;
+#endif

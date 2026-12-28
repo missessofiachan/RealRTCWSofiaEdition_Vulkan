@@ -1,8 +1,7 @@
 #ifndef G_SOFIA_ACOUSTIC_PATH_MATH_H
 #define G_SOFIA_ACOUSTIC_PATH_MATH_H
 
-#include "../client/snd_sofia_occlusion_math.h"
-#include "../client/snd_sofia_acoustics_math.h"
+#include "../common/sofia_acoustic_shared_math.h"
 
 #define SOFIA_ACOUSTIC_PROBE_OFFSET 40.0f
 #define SOFIA_ACOUSTIC_MAX_SHIFT 96.0f
@@ -168,11 +167,11 @@ static inline float SofiaAcoustic_ScaleHearingRadius( float clearRadius, const s
 	if ( path->type == SOFIA_ACOUSTIC_CLEAR ) {
 		return clearRadius;
 	}
-	occ = SofiaOcc_Clamp01( path->occlusion );
+	occ = SofiaAudio_Clamp01( path->occlusion );
 	if ( path->type == SOFIA_ACOUSTIC_DIFFRACTED ) {
-		return clearRadius * SofiaOcc_Clamp( 1.0f - 0.30f * occ, 0.55f, 1.0f );
+		return clearRadius * SofiaAudio_Clamp( 1.0f - 0.30f * occ, 0.55f, 1.0f );
 	}
-	return clearRadius * SofiaOcc_Clamp( 1.0f - 0.55f * occ, 0.30f, 1.0f );
+	return clearRadius * SofiaAudio_Clamp( 1.0f - 0.55f * occ, 0.30f, 1.0f );
 }
 
 static inline float SofiaAcoustic_ScaleSuspicionBump( float baseBump, const sofiaAcousticPath_t *path ) {
@@ -183,11 +182,11 @@ static inline float SofiaAcoustic_ScaleSuspicionBump( float baseBump, const sofi
 	if ( path->type == SOFIA_ACOUSTIC_CLEAR ) {
 		return baseBump;
 	}
-	occ = SofiaOcc_Clamp01( path->occlusion );
+	occ = SofiaAudio_Clamp01( path->occlusion );
 	if ( path->type == SOFIA_ACOUSTIC_DIFFRACTED ) {
-		return baseBump * SofiaOcc_Clamp( 1.0f - 0.35f * occ, 0.50f, 1.0f );
+		return baseBump * SofiaAudio_Clamp( 1.0f - 0.35f * occ, 0.50f, 1.0f );
 	}
-	return baseBump * SofiaOcc_Clamp( 1.0f - 0.65f * occ, 0.25f, 1.0f );
+	return baseBump * SofiaAudio_Clamp( 1.0f - 0.65f * occ, 0.25f, 1.0f );
 }
 
 static inline float SofiaAcoustic_LureRadiusForSurface( int surfFlags, float baseRadius ) {

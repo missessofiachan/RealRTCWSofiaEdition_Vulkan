@@ -1,20 +1,8 @@
 #ifndef SND_SOFIA_OCCLUSION_MATH_H
 #define SND_SOFIA_OCCLUSION_MATH_H
 
-#include <math.h>
+#include "../common/sofia_acoustic_shared_math.h"
 
-/* Guard surface flags so this header can be unit-tested standalone */
-#ifndef SURF_METAL
-#define SURF_METAL 0x1000
-#endif
-#ifndef SURF_WOOD
-#define SURF_WOOD 0x40000
-#endif
-#ifndef SURF_GLASS
-#define SURF_GLASS 0x200000
-#endif
-
-#define SOFIA_OCC_NUM_PROBES 5
 #define SOFIA_OCC_TAU_OCCLUDE 0.14f
 #define SOFIA_OCC_TAU_UNOCCLUDE 0.06f
 #define SOFIA_OCC_MIN_GAINHF 0.10f
@@ -37,33 +25,6 @@ static inline float SofiaOcc_Clamp01( float v ) {
 
 static inline float SofiaOcc_ClampStrength( float s ) {
 	return SofiaOcc_Clamp( s, 0.0f, 1.5f );
-}
-
-static inline float SofiaOcc_MaterialWeight( int surfaceFlags ) {
-	if ( surfaceFlags & SURF_GLASS ) {
-		return 0.35f;
-	}
-	if ( surfaceFlags & SURF_WOOD ) {
-		return 0.65f;
-	}
-	if ( surfaceFlags & SURF_METAL ) {
-		return 0.85f;
-	}
-	return 1.00f;
-}
-
-static inline float SofiaOcc_AggregateProbes( const float probeHits[SOFIA_OCC_NUM_PROBES] ) {
-	static const float weights[SOFIA_OCC_NUM_PROBES] = { 0.40f, 0.15f, 0.15f, 0.15f, 0.15f };
-	float total = 0.0f;
-	int i;
-
-	if ( !probeHits ) {
-		return 0.0f;
-	}
-	for ( i = 0; i < SOFIA_OCC_NUM_PROBES; i++ ) {
-		total += weights[i] * SofiaOcc_Clamp01( probeHits[i] );
-	}
-	return SofiaOcc_Clamp01( total );
 }
 
 static inline float SofiaOcc_StepSmooth( float current, float target, float dt ) {

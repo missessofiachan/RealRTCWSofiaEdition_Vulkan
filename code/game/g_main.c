@@ -36,6 +36,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "../sofia/game/g_sofia_stealth.h"
 #include "../sofia/game/g_sofia_ballistics.h"
 #include "../sofia/game/g_sofia_overlay.h"
+#include "../sofia/game/g_sofia_rpc_state.h"
 
 level_locals_t level;
 
@@ -1474,6 +1475,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	G_SofiaAI_Init();
 	G_SofiaBallistics_Init();
 	G_SofiaOverlayInit();
+	G_SofiaRpcState_Init();
 
 	G_InitWorldSession();
 
@@ -2923,6 +2925,7 @@ void G_RunFrame( int levelTime ) {
 	CheckReloadStatus();
 
 	G_SendSofiaMarkers();
+	G_SofiaRpcState_Update();
 }
 
 /*

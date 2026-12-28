@@ -1,3 +1,6 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_AUDIO
+
 #ifdef USE_OPENAL
 
 #include "../../client/client.h"
@@ -223,7 +226,7 @@ void S_SofiaAcoustics_OnSourceStart(
 	/* 3. Nearby explosion concussion ducking & priority mix-bus ducking */
 	if ( !is2D && s_sofiaBlastDuck && s_sofiaBlastDuck->value > 0.0f &&
 		 srcOrigin && listenerOrigin ) {
-		float dist = VectorDistance( srcOrigin, listenerOrigin );
+		float dist = VectorDistance( (float *)srcOrigin, (float *)listenerOrigin );
 		if ( role == SOFIA_SND_ROLE_EXPLOSION ) {
 			SofiaAudio_ConcussionTrigger( &g_concussion, dist, SOFIA_BLAST_RADIUS, s_sofiaBlastDuck->value );
 			SofiaAudio_MixDuckTrigger( &g_concussion, dist, SOFIA_BLAST_RADIUS * 1.5f, 0.85f );
@@ -307,3 +310,7 @@ void S_SofiaAcoustics_ModulateDirect(
 }
 
 #endif /* USE_OPENAL */
+
+#else
+typedef int sofia_snd_acoustics_empty_tu;
+#endif

@@ -1,3 +1,6 @@
+#include "../sofia_config.h"
+#if USE_SOFIA_DISCORD
+
 #include "client.h"
 #include "cl_sofia_discord.h"
 #include "cl_sofia_discord_math.h"
@@ -603,4 +606,8 @@ void CL_SofiaDiscordTick( void ) {
 void CL_SofiaDiscordInit( void ) {}
 void CL_SofiaDiscordShutdown( void ) {}
 void CL_SofiaDiscordTick( void ) {}
+#endif
+
+#else
+typedef int sofia_cl_discord_empty_tu;
 #endif

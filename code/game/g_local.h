@@ -1572,3 +1572,4 @@ typedef enum
 } shards_t;
 
 void G_ScheduleEndgame( int delay );
+qboolean Bullet_Fire_Extended( gentity_t *source, gentity_t *attacker, vec3_t start, vec3_t end, float spread, int damage, int recursion );
