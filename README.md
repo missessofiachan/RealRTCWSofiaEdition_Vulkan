@@ -144,6 +144,7 @@ Key environment variables: `REALRTCW_INSTALL_DIR`, `REALRTCW_DISTROBOX`, `REALRT
 *(Optional with MangoHud to verify Vulkan HUD: `mangohud ./launcher # %command%`)*
 
 ### Documentation
+- [docs/SOFIA_PORTING_GUIDE.md](docs/SOFIA_PORTING_GUIDE.md): Complete master porting guide (Engine, Input, Build, Vulkan, Audio, Gameplay) for id Tech 3 & OpenMoHAA.
 - [docs/SOFIA_CVARS.md](docs/SOFIA_CVARS.md): Live Sofia CVar reference.
 - [docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md](docs/AUDIO_BALLISTICS_AI_PORTING_GUIDE.md): Porting guide for Audio, Ballistics, AI/Stealth, and Discord.
 - [docs/SURVIVAL_SPAWN_DEADLOCK_FIX.md](docs/SURVIVAL_SPAWN_DEADLOCK_FIX.md): Survival last-enemy wave spawn deadlock fix notes.
