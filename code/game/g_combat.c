@@ -1812,7 +1812,7 @@ qboolean G_RadiusDamage2( vec3_t origin, gentity_t *inflictor, gentity_t *attack
 	int			numListedEntities;
 	vec3_t		mins, maxs;
 	vec3_t		v;
-	vec3_t		dir;
+	vec3_t		dir = { 0, 0, 0 };
 	int			i, e;
 	qboolean	hitClient = qfalse;
 	float		boxradius;
@@ -1891,7 +1891,7 @@ qboolean G_RadiusDamage2( vec3_t origin, gentity_t *inflictor, gentity_t *attack
 			// get knocked into the air more
 			//dir[2] += 24;
 
-			G_Damage( ent, inflictor, attacker, dir, origin, (int)points, flags, mod );
+			G_Damage( ent, inflictor, attacker, NULL, origin, (int)points, flags, mod );
 		} else {
 			VectorAdd( ent->r.absmin, ent->r.absmax, midpoint );
 			VectorScale( midpoint, 0.5, midpoint );
@@ -1911,7 +1911,7 @@ qboolean G_RadiusDamage2( vec3_t origin, gentity_t *inflictor, gentity_t *attack
 					}
 					VectorSubtract (ent->r.currentOrigin, origin, dir);
 					dir[2] += 24;
-					G_Damage( ent, inflictor, attacker, dir, origin, (int)(points*0.1f), flags, mod );
+					G_Damage( ent, inflictor, attacker, ( mod == MOD_POISONGAS ) ? NULL : dir, origin, (int)(points*0.1f), flags, mod );
 				}
 			}
 		}
