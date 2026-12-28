@@ -345,6 +345,9 @@ static void IN_GobbleMotionEvents( void )
 IN_ActivateMouse
 ===============
 */
+static float mouseFracX = 0.0f;
+static float mouseFracY = 0.0f;
+
 static void IN_ActivateMouse( qboolean isFullscreen )
 {
 	if (!mouseAvailable || !SDL_WasInit( SDL_INIT_VIDEO ) )
@@ -355,6 +358,8 @@ static void IN_ActivateMouse( qboolean isFullscreen )
 		SDL_SetWindowRelativeMouseMode( SDL_window, true );
 
 		IN_GobbleMotionEvents( );
+		mouseFracX = 0.0f;
+		mouseFracY = 0.0f;
 	}
 
 	// in_nograb makes no sense in fullscreen mode
@@ -404,6 +409,8 @@ static void IN_DeactivateMouse( qboolean isFullscreen )
 		SDL_SetWindowRelativeMouseMode( SDL_window, false );
 
 		mouseActive = qfalse;
+		mouseFracX = 0.0f;
+		mouseFracY = 0.0f;
 	}
 }
 
@@ -1002,6 +1009,8 @@ static void IN_ProcessEvents( void )
 	SDL_Event e;
 	keyNum_t key = 0;
 	static keyNum_t lastKeyDown = 0;
+	float mouseDeltaX = 0.0f;
+	float mouseDeltaY = 0.0f;
 
 	if( !SDL_WasInit( SDL_INIT_VIDEO ) )
 			return;
@@ -1086,9 +1095,8 @@ static void IN_ProcessEvents( void )
 			case SDL_EVENT_MOUSE_MOTION :
 				if( mouseActive )
 				{
-					if( !e.motion.xrel && !e.motion.yrel )
-						break;
-					Com_QueueEvent( in_eventTime, SE_MOUSE, e.motion.xrel, e.motion.yrel, 0, NULL );
+					mouseDeltaX += e.motion.xrel;
+					mouseDeltaY += e.motion.yrel;
 				}
 				break;
 
@@ -1177,6 +1185,19 @@ static void IN_ProcessEvents( void )
 				break;
 		}
 	}
+
+	if( mouseActive && ( mouseDeltaX != 0.0f || mouseDeltaY != 0.0f ) )
+	{
+		float totalX = mouseDeltaX + mouseFracX;
+		float totalY = mouseDeltaY + mouseFracY;
+		int   dx     = (int)totalX;
+		int   dy     = (int)totalY;
+
+		mouseFracX = totalX - (float)dx;
+		mouseFracY = totalY - (float)dy;
+		if( dx || dy )
+			Com_QueueEvent( in_eventTime, SE_MOUSE, dx, dy, 0, NULL );
+	}
 }
 
 /*
@@ -1247,6 +1268,9 @@ void IN_Init( void *windowData )
 	Com_DPrintf( "\n------- Input Initialization -------\n" );
 
 	in_keyboardDebug = Cvar_Get( "in_keyboardDebug", "0", CVAR_ARCHIVE );
+
+	// Disable OS pointer scaling/acceleration in relative mouse mode for true 1:1 raw aim
+	SDL_SetHint( SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0" );
 
 	// mouse variables
 	in_mouse = Cvar_Get( "in_mouse", "1", CVAR_ARCHIVE );

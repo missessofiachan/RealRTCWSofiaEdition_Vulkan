@@ -90,6 +90,7 @@ This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/
   - Auto-sized `com_hunkMegs` (`Com_AutoHunkMegs`, `0` = auto-size up to 2048 MB from system RAM) using `size_t` `s_hunkTotal`.
   - Auto-generated `sofia_cvars.cfg` (`Cvar_WriteSofiaVariables` / `Cvar_RegisterSofiaDefaults`) with inline descriptions for every live Sofia CVar (zero dead CVars), plus shared user configs (`realrtcw_binds.cfg`, `realrtcw_cvars.cfg`, `sofia_cvars.cfg`) across `fs_game` mods so switching mods keeps Vulkan and all settings intact.
   - Microsecond-accurate frame pacing (`com_microFramePacing 1`) via `Sys_Microseconds()` for exact 144/165/240 Hz `com_maxfps` caps without integer-millisecond drift.
+  - Raw SDL3 mouse input (`sdl_input.c`): disables OS pointer scaling (`SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE=0`), preserves sub-pixel fractional deltas across frames, and coalesces high-polling-rate motion events into one `SE_MOUSE` event per frame.
   - Main menu and mod savegame loading fixes (`SV_LoadGame_f` supporting `g_gametype 0` and `lastcheckpoint` from the main menu).
   - Default-on `sofia_profiler` (`sofia_perf.log`, `sofia_prof`, `sofia_stalls`, Vulkan GPU timestamps, `scr_update`/`render_endframe` zones in `cl_scrn.c`, Perfetto trace export via `sofia_prof_dump`).
 - **Native Linux Steamshim Launcher (`code/steamshim/launcher/steamshim_parent_linux.c`):**
