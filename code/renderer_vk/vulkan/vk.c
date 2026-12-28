@@ -9419,6 +9419,13 @@ void VK_EndFrame(void)
 		                     0, 0, NULL, 0, NULL, 1, &barrier);
 	}
 
+	if (!splitPresent && vk.timestampPool != VK_NULL_HANDLE)
+	{
+		vkCmdWriteTimestamp(presentCB, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, vk.timestampPool,
+		                    (uint32_t)vk.frameIndex * 2u + 1u);
+		vk.timestampWritten[vk.frameIndex] = qtrue;
+	}
+
 	vkEndCommandBuffer(presentCB); // the scene's command buffer, unless splitPresent
 
 	// GPU world culling: the frame's dispatches run first; the barrier makes
