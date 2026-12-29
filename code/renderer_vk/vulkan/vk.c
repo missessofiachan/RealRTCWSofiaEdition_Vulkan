@@ -137,7 +137,7 @@ typedef struct
 
 // A world can have many distinct shader stateBits/cullType combinations;
 // pipelines are created lazily and cached for the life of the renderer.
-#define VK_MAX_SCENE_PIPELINES 256
+#define VK_MAX_SCENE_PIPELINES 1024
 
 // Non-GLS pipeline states used by stencil shadow volumes
 // (renderer1's RB_ShadowTessEnd()/RB_ShadowFinish()).
@@ -171,6 +171,7 @@ typedef struct
 #define VK_VERTS_STATIC_DLIGHT_RT 16 // static buffer, lightmapped, dlight + hardware RT shadows (uTlas in set 3)
 #define VK_VERTS_SKIN_DLIGHT      17 // skin buffer + per-pixel radial dlights (tr3d_model_dlight.frag)
 #define VK_VERTS_MD3_DLIGHT       18 // mesh buffer + per-pixel radial dlights (tr3d_model_dlight.frag)
+#define VK_VERTS_MAX              VK_VERTS_MD3_DLIGHT
 #define VK_VERTS_MD3              7 // mesh buffer: frame, oldframe (md3XyzNormal_t), texcoords, MDC compressed frame, oldframe; tr3d_md3.vert, normal tables in set 1
 
 // MD3/MDC frames + texcoords + triangles of every loaded model (VK_WriteMeshData)
@@ -234,7 +235,7 @@ typedef struct
 } vkScenePipelineEntry_t;
 
 // the player's key list (vkpipelinekeys.bin) plus the built-in one
-#define VK_PIPELINE_KEYS_MAX     1024
+#define VK_PIPELINE_KEYS_MAX     2048
 
 // One lazily-created pipeline variant for a given stateBits value used by
 // the 2D/UI pipeline (see VK_GetUIPipeline()). UI shader stages (e.g. the
@@ -7683,7 +7684,7 @@ static int VK_CreateKeyedPipelines(const vkPipelineKey_t *keys, int numKeys)
 
 		if (key->type > VK_PIPELINE_KEY_SCENE_LM || key->cullType < CT_FRONT_SIDED || key->cullType > CT_TWO_SIDED ||
 		    (key->polygonOffset != 0 && key->polygonOffset != 1) || key->special < VK_SPECIAL_NONE ||
-		    key->special > VK_SPECIAL_LINES || key->vertexSource < VK_VERTS_ARENA || key->vertexSource > VK_VERTS_SOFT)
+		    key->special > VK_SPECIAL_LINES || key->vertexSource < VK_VERTS_ARENA || key->vertexSource > VK_VERTS_MAX)
 		{
 			continue;
 		}
