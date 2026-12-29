@@ -509,13 +509,13 @@ notVisible:
 
 		// Ridah, if this entity has changed events, then send it regardless of whether we can see it or not
 		// DHM - Nerve :: not in multiplayer please
-		// don't let this bypass leak events/sounds through a closed area portal (door)
-		if ( localClient && !doorBlocked ) {
+		if ( localClient ) {
 			if ( ent->r.eventTime == svs.time ) {
 				ent->s.eFlags |= EF_NODRAW;     // don't draw, just process event
 				SV_AddEntToSnapshot( svEnt, ent, eNums );
-			} else if ( ent->s.eType == ET_PLAYER ) {
+			} else if ( !doorBlocked && ent->s.eType == ET_PLAYER ) {
 				// keep players around if they are alive and active (so sounds dont get messed up)
+				// don't let this bypass leak footsteps through a closed area portal (door)
 				if ( !( ent->s.eFlags & EF_DEAD ) ) {
 					ent->s.eFlags |= EF_NODRAW;     // don't draw, just process events and sounds
 					SV_AddEntToSnapshot( svEnt, ent, eNums );
