@@ -155,6 +155,7 @@ extern cvar_t *r_mode;
 extern cvar_t *r_noborder;
 extern cvar_t *r_saveFontData;
 extern cvar_t *r_softParticles;
+extern cvar_t *r_sofiaSoftParticleRange;
 extern cvar_t *r_vkSharpen;
 extern cvar_t *r_hdr;
 extern cvar_t *r_bloom;

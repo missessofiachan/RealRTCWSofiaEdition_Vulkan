@@ -82,8 +82,9 @@ void main()
 	}
 
 	// the distance of the scene behind this fragment and of the fragment
-	// itself, from their reversed-Z depths (sample 0 with MSAA)
-	float sceneDepth = texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r;
+	// itself, from their reversed-Z depths
+	ivec2 coord      = clamp(ivec2(gl_FragCoord.xy), ivec2(0), textureSize(uSceneDepth, 0) - ivec2(1));
+	float sceneDepth = texelFetch(uSceneDepth, coord, 0).r;
 	float sceneDist  = pc.soft0.x / (sceneDepth + pc.soft0.y);
 	float fragDist   = pc.soft0.x / (gl_FragCoord.z + pc.soft0.y);
 	float fade       = clamp((sceneDist - fragDist) * pc.soft0.z, 0.0, 1.0) *

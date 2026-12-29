@@ -48,6 +48,7 @@
 #endif
 
 #include "vk.h"
+#include "vk_soft_particles_math.h"
 #include "vk_funcs.h"
 #include "vk_pipeline_keys.h"
 #include "../../renderercommon/tr_common.h"
@@ -1016,7 +1017,7 @@ static VkResult VK_CreateComputePipeline(const VkComputePipelineCreateInfo *info
  */
 #define VK_PIPELINE_CACHE_FILE     "vkpipelines.bin"
 #define VK_PIPELINE_CACHE_MAGIC    0x50434b56 // "VKCP"
-#define VK_PIPELINE_CACHE_VERSION  1
+#define VK_PIPELINE_CACHE_VERSION  2
 #define VK_PIPELINE_CACHE_MAX_SIZE (128 * 1024 * 1024)
 
 typedef struct
@@ -11978,13 +11979,15 @@ static int VK_SoftParticleMode(const shaderCommands_t *input, unsigned long stat
  */
 static void VK_FillSoftParticleConstants(float *pushConstants, int mode)
 {
+	float fadeRange = VK_ClampSoftParticleRange(
+	    r_sofiaSoftParticleRange ? r_sofiaSoftParticleRange->value : VK_SOFT_PARTICLE_DEPTH_DEFAULT);
 	pushConstants[0] = vk.projMatrix[14];
 	pushConstants[1] = vk.projMatrix[10];
-	pushConstants[2] = 1.0f / VK_SOFT_PARTICLE_DEPTH;
+	pushConstants[2] = 1.0f / fadeRange;
 	pushConstants[3] = (float)mode;
 	pushConstants[4] = VK_SOFT_PARTICLE_NEAR_START;
 	pushConstants[5] = 1.0f / VK_SOFT_PARTICLE_NEAR_FADE;
-	pushConstants[6] = 0.0f;
+	pushConstants[6] = (float)vk.sampleCount;
 	pushConstants[7] = 0.0f;
 }
 

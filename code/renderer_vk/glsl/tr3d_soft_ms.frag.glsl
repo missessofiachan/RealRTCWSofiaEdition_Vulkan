@@ -18,7 +18,7 @@ layout(push_constant) uniform PushConstants
 	vec4 clipPlane; // portal/mirror eye-space clip plane (xyz=normal, w=dist)
 	vec4 soft0;     // x, y: distance = x / (depth + y); z: 1 / fade distance; w: mode
 	                // (0 scales alpha, 1 the whole color, 2 fades the color to white)
-	vec4 soft1;     // x: distance from the camera where the fade in starts, y: 1 / its length
+	vec4 soft1;     // x: distance from the camera where the fade in starts, y: 1 / its length, z: MSAA sample count
 } pc;
 
 layout(set = 0, binding = 0) uniform sampler2D uTexture;
@@ -82,8 +82,14 @@ void main()
 	}
 
 	// the distance of the scene behind this fragment and of the fragment
-	// itself, from their reversed-Z depths (sample 0 with MSAA)
-	float sceneDepth = texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r;
+	// itself, from their reversed-Z depths (max across MSAA samples = nearest opaque)
+	ivec2 coord      = clamp(ivec2(gl_FragCoord.xy), ivec2(0), textureSize(uSceneDepth) - ivec2(1));
+	int   nSamples   = max(int(pc.soft1.z + 0.5), 1);
+	float sceneDepth = 0.0;
+	for (int i = 0; i < nSamples; i++)
+	{
+		sceneDepth = max(sceneDepth, texelFetch(uSceneDepth, coord, i).r);
+	}
 	float sceneDist  = pc.soft0.x / (sceneDepth + pc.soft0.y);
 	float fragDist   = pc.soft0.x / (gl_FragCoord.z + pc.soft0.y);
 	float fade       = clamp((sceneDist - fragDist) * pc.soft0.z, 0.0, 1.0) *

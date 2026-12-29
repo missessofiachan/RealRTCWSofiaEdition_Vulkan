@@ -238,6 +238,7 @@ cvar_t *r_mode;
 cvar_t *r_noborder;
 cvar_t *r_saveFontData;
 cvar_t *r_softParticles;
+cvar_t *r_sofiaSoftParticleRange;
 cvar_t *r_vkSharpen;
 cvar_t *r_hdr;
 cvar_t *r_bloom;
@@ -409,6 +410,7 @@ void R_Register(void)
 	// (0 = one descriptor set per image as before; read at vid_restart)
 	r_vkBindless    = ri.Cvar_Get("r_vkBindless", "1", 0);
 	r_softParticles   = ri.Cvar_Get("r_softParticles", "1", CVAR_ARCHIVE_ND);
+	r_sofiaSoftParticleRange = ri.Cvar_Get("r_sofiaSoftParticleRange", "24.0", CVAR_ARCHIVE_ND);
 	r_vkSharpen       = ri.Cvar_Get("r_vkSharpen", "0.25", CVAR_ARCHIVE);
 	r_hdr             = ri.Cvar_Get("r_hdr", "1", CVAR_ARCHIVE | CVAR_LATCH);
 	r_bloom           = ri.Cvar_Get("r_bloom", "1", CVAR_ARCHIVE);
