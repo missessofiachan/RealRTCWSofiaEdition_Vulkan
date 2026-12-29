@@ -437,3 +437,8 @@ Add `cmake/sofia.cmake` and `cmake/renderer_vulkan.cmake` to `CMakeLists.txt`:
 5. **PR 5 — Vulkan Renderer Core, BSP/Terrain & 2D UI:** Add `cmake/renderer_vulkan.cmake`, `REF_API_VERSION 14` 2D/font/UI/terrain/portal-sky support, `vkpipelines.bin`, and `opengl1` fallback.
 6. **PR 6 — `SF_TIKI_SKEL` GPU Skinning, Static Models & HDR:** Implement Skeletor bone-palette SSBO skinning (`tr3d_tiki_skel.vert.glsl`), `SF_TIKI_STATIC` instanced foliage, `r_hdr 1`, `r_dlightMode 2` (`R_GatherLightSources`), and `r_softParticles 1` (`SF_SPRITE`).
 7. **PR 7 — C++17 `fgame` Ballistics, Stealth & Tactical `Actor` AI:** Hook `BulletAttack` in `weaputils.cpp` (with `s_resolvingBallisticHit` guard) and `Actor::CanSee`/`Think`/`EventPain`/`EventKilled` (preserving disguise, turret, weaponless, and dog exemptions).
+
+### 8.3 Enhanced Console `TAB` Autocomplete (OpenMoHAA -> RealRTCW Backport)
+- **Reference implementation:** `UI_ConsoleTabComplete()` in `openmohaaSofia_Vulkan/code/uilib/uiconsole.cpp`.
+- **Behavior:** Strips optional leading `/` or `\`, completes longest common prefix, prints up to 64 matching commands and CVars (with current values formatted as `  <cvar> = "<val>"`) directly into the console on first `TAB`, and cycles through matches on repeated `TAB` presses with wrap-around.
+- **RealRTCW target hook:** `Field_AutoComplete()` in `code/qcommon/common.c` (invoked from `code/client/cl_keys.c` on `K_TAB`). RealRTCW already has ioq3 prefix completion and match printing; backporting adds inline `Cvar_VariableString(match)` values on CVar matches and optional repeated-`TAB` cycling through matches.
