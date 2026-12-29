@@ -1452,7 +1452,7 @@ static void LerpMeshVertexes(md3Surface_t *surf, float backlerp)
  * texture coords and triangles live in the mesh buffer (VK_WriteMeshData);
  * this table maps a surface to their byte offsets. Reset with the models.
  */
-#define VK_MESH_MAP_SIZE 8192 // power of two, > the number of loaded MD3/MDC surfaces
+#define VK_MESH_MAP_SIZE 32768 // power of two, > the number of loaded MD3/MDC surfaces
 
 typedef struct
 {

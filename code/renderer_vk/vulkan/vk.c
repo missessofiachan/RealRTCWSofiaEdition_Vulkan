@@ -87,13 +87,13 @@
 // flush; per frame at most VK_CULL_MAX_VIEWS * groups * MAX_SHADER_STAGES
 // draws (vk.cullMaxBatchDraws)
 #define VK_WB_MAX_KEYS  128
-#define VK_WB_MAX_DRAWS 2048
+#define VK_WB_MAX_DRAWS 8192
 
 // merged model batches (VK_BatchModelDraw): pending keys and draws before a
 // flush, draws per frame slot
 #define VK_MB_MAX_KEYS    64
-#define VK_MB_MAX_PENDING 1024
-#define VK_MB_SLOT_DRAWS  4096
+#define VK_MB_MAX_PENDING 4096
+#define VK_MB_SLOT_DRAWS  16384
 
 // per-draw data of a merged model batch (tr3d_md3_bl.vert's ModelDraw)
 typedef struct
@@ -175,7 +175,7 @@ typedef struct
 #define VK_VERTS_MD3              7 // mesh buffer: frame, oldframe (md3XyzNormal_t), texcoords, MDC compressed frame, oldframe; tr3d_md3.vert, normal tables in set 1
 
 // MD3/MDC frames + texcoords + triangles of every loaded model (VK_WriteMeshData)
-#define VK_MESH_BUFFER_SIZE       (32 * 1024 * 1024)
+#define VK_MESH_BUFFER_SIZE       (256 * 1024 * 1024)
 
 // bindless texture array size (slots, see vk.bindless): MAX_DRAWIMAGES plus
 // room for images recreated while their old slot waits for its frame fence
@@ -189,10 +189,10 @@ typedef struct
 // GPU skinning (VK_VERTS_SKIN): the skin vertex buffer holds every loaded MDM
 // surface (reset with the models), the bone arena one surface's bones per
 // GPU-skinned batch (3 vec4 rows each, read as a dynamic uniform buffer)
-#define VK_SKIN_BUFFER_SIZE       (16 * 1024 * 1024)
+#define VK_SKIN_BUFFER_SIZE       (128 * 1024 * 1024)
 #define VK_SKIN_MAX_BONES         256
 #define VK_SKIN_BONE_BYTES        (3 * 4 * sizeof(float))
-#define VK_SKIN_BONE_ARENA_SIZE   (2 * 1024 * 1024)
+#define VK_SKIN_BONE_ARENA_SIZE   (8 * 1024 * 1024)
 // range of vk.boneSet's dynamic uniform buffer: VK_SKIN_MAX_BONES bones or
 // the mesh normal tables (VK_VERTS_MD3), whichever is larger
 #define VK_UNIFORM_RANGE          (FUNCTABLE_SIZE * sizeof(float))
@@ -877,8 +877,8 @@ typedef struct
 	float normal[3];
 } vk3DVertexN_t;
 
-#define VK_SCENE_VERTEX_ARENA_SIZE (32 * 1024 * 1024)
-#define VK_SCENE_INDEX_ARENA_SIZE  (8 * 1024 * 1024)
+#define VK_SCENE_VERTEX_ARENA_SIZE (128 * 1024 * 1024)
+#define VK_SCENE_INDEX_ARENA_SIZE  (32 * 1024 * 1024)
 #define VK_UI_MAX_DESCRIPTOR_SETS 2048
 
 #ifdef VK_NO_PROTOTYPES
@@ -5014,7 +5014,12 @@ int VK_WriteMeshData(const void *data, int bytes)
 	offset = (vk.meshBytes + 15) & ~15;
 	if (offset + bytes > VK_MESH_BUFFER_SIZE)
 	{
-		Ren_Developer("Vulkan: mesh buffer full, MD3 surface interpolated on the CPU\n");
+		static qboolean warned = qfalse;
+		if (!warned)
+		{
+			Ren_Print("Vulkan: mesh buffer full (%d MB), MD3 surface interpolated on the CPU\n", VK_MESH_BUFFER_SIZE / (1024 * 1024));
+			warned = qtrue;
+		}
 		return -1;
 	}
 
@@ -5040,7 +5045,12 @@ int VK_WriteSkinVertices(const vkSkinVertex_t *verts, int count)
 
 	if (vk.skinNumVertexes + count > vk.skinMaxVertexes)
 	{
-		Ren_Developer("Vulkan: skin buffer full, MDM surface skinned on the CPU\n");
+		static qboolean warned = qfalse;
+		if (!warned)
+		{
+			Ren_Print("Vulkan: skin buffer full (%d MB), MDM surface skinned on the CPU\n", VK_SKIN_BUFFER_SIZE / (1024 * 1024));
+			warned = qtrue;
+		}
 		return -1;
 	}
 
