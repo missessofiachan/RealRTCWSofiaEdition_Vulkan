@@ -84,6 +84,8 @@ This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/
   - Secret, treasure (`GOLD`), navigation (`ENTRY`/`EXIT`), and objective waypoints (`cg_sofiaSecretOverlay`, `cg_sofiaTreasureOverlay`, `cg_sofiaNavOverlay`, `cg_sofiaObjectiveOverlay`) with distance, focus-only, offscreen dots, and optional LOS filtering.
 - **Off-Thread Discord Rich Presence (`cl_sofia_discord`):**
   - Zero-stall background IPC (`cl_sofiaDiscordRPC 1`) reporting map name, Survival wave, HP%, active weapon, secrets, and gold.
+- **Historical WWII Weapon Names on HUD (`cg_main.c`):**
+  - Maps weapon item print names (`cgs.itemPrintNames`) to full historical WWII designations (e.g. `Karabiner 98k (Kar98k)`, `Sturmgewehr 44 (StG 44)`, `Colt M1911A1`, `Flammenwerfer 41`) on the in-game HUD and weapon wheel.
 - **Engine, Modpack QoL & Profiler (`files.c`, `cvar.c`, `common.c`, `code/sofia/qcommon/`):**
   - FNV-1a-verified `pk3cache.dat` (`fs_pk3Cache 1`) and raised file, hash, and CVar table limits for large Workshop/modpack loads (15,000+ files).
   - Async disk I/O worker (`sys_sofia_asyncio`).
