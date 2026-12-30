@@ -44,6 +44,8 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodLens",       "1",   "0/1: Restrained CQB peripheral camera-lens blood flecks" },
 	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodLensTime",   "1.8", "0.4-6.0: Camera-lens blood fleck fade duration in seconds" },
 	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodFootprints", "1",   "0/1: Restrained WWII blood footprints when stepping in fresh corpse blood pools" },
+	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodPoolChance", "2.0", "0.0-2.0: Corpse blood pool spawn probability multiplier (0=off, 2.0=always)" },
+	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodDecalChance", "2.0", "0.0-2.0: Wall/floor blood decal spawn probability multiplier (0=off, 2.0=always)" },
 
 	// Discord & Engine QoL
 	{ "Discord & Engine QoL", "cl_sofiaDiscordRPC",      "1",   "0/1: Background Discord Rich Presence client" },

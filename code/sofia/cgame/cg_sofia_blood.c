@@ -81,6 +81,8 @@ static vmCvar_t cg_sofiaBloodScale;
 static vmCvar_t cg_sofiaBloodLens;
 static vmCvar_t cg_sofiaBloodLensTime;
 static vmCvar_t cg_sofiaBloodFootprints;
+static vmCvar_t cg_sofiaBloodPoolChance;
+static vmCvar_t cg_sofiaBloodDecalChance;
 static qboolean s_cvarsInit = qfalse;
 static sofiaBloodMist_t s_sofiaBloodMist[MAX_SOFIA_BLOOD_MIST];
 static int s_sofiaBloodMistHead = 0;
@@ -140,6 +142,8 @@ static void CG_SofiaBlood_EnsureCvars( void ) {
 		trap_Cvar_Register( &cg_sofiaBloodLens, "cg_sofiaBloodLens", "1", CVAR_ARCHIVE );
 		trap_Cvar_Register( &cg_sofiaBloodLensTime, "cg_sofiaBloodLensTime", "1.8", CVAR_ARCHIVE );
 		trap_Cvar_Register( &cg_sofiaBloodFootprints, "cg_sofiaBloodFootprints", "1", CVAR_ARCHIVE );
+		trap_Cvar_Register( &cg_sofiaBloodPoolChance, "cg_sofiaBloodPoolChance", "2.0", CVAR_ARCHIVE );
+		trap_Cvar_Register( &cg_sofiaBloodDecalChance, "cg_sofiaBloodDecalChance", "2.0", CVAR_ARCHIVE );
 		s_cvarsInit = qtrue;
 	}
 	trap_Cvar_Update( &cg_sofiaBlood );
@@ -147,6 +151,8 @@ static void CG_SofiaBlood_EnsureCvars( void ) {
 	trap_Cvar_Update( &cg_sofiaBloodLens );
 	trap_Cvar_Update( &cg_sofiaBloodLensTime );
 	trap_Cvar_Update( &cg_sofiaBloodFootprints );
+	trap_Cvar_Update( &cg_sofiaBloodPoolChance );
+	trap_Cvar_Update( &cg_sofiaBloodDecalChance );
 }
 
 static sofia_blood_tier_t CG_SofiaBlood_ClassifyWeapon( int sourceEntityNum ) {
@@ -637,7 +643,7 @@ void CG_SofiaBlood_AddMist( void ) {
 			{
 				sofia_blood_corpse_plan_t plan;
 				float scale = CG_SofiaBlood_ClampScale( cg_sofiaBloodScale.value );
-				SofiaBlood_PlanCorpsePool( cand->tier, scale, s_lastPoolVariant[SOFIA_BLOOD_POOL_SOAK], &s_sofiaRngState, &plan );
+				SofiaBlood_PlanCorpsePoolWithChance( cand->tier, scale, cg_sofiaBloodPoolChance.value, s_lastPoolVariant[SOFIA_BLOOD_POOL_SOAK], &s_sofiaRngState, &plan );
 				cand->active = 0;
 				if ( !plan.shouldSpawn ) {
 					continue;

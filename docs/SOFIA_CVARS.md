@@ -102,6 +102,30 @@ This file lists **only** the live CVars active on the `vulkan-restart` branch.
 
 ---
 
+## Blood FX (`cg_sofiaBlood`)
+
+| CVar | Default | Values | Description |
+| :--- | :---: | :--- | :--- |
+| `cg_sofiaBlood` | `1` | `0` / `1` | Weapon-tier blood splatters, high-drag mist, drips & corpse blood pools. |
+| `cg_sofiaBloodScale` | `1.0` | `0.25`–`3.0` | Blood splatter decal and hit-mist size multiplier. |
+| `cg_sofiaBloodFootprints` | `1` | `0` / `1` | (WIP) Restrained WWII blood footprints when stepping in fresh corpse blood pools. |
+| `cg_sofiaBloodPoolChance` | `2.0` | `0.0`–`2.0` | Corpse blood pool spawn probability multiplier (`0` = off, `2.0` = always). |
+| `cg_sofiaBloodDecalChance` | `2.0` | `0.0`–`2.0` | Wall/floor blood decal spawn probability multiplier (`0` = off, `2.0` = always). |
+| `cg_sofiaBloodLens` | `1` | `0` / `1` | Restrained CQB peripheral non-circular droplet lens flecks (suppressed while zoomed). |
+| `cg_sofiaBloodLensTime` | `1.8` | `0.4`–`6.0` | Camera-lens blood fleck fade duration in seconds. |
+
+```text
+/seta cg_sofiaBlood 1
+/seta cg_sofiaBloodScale 1.0
+/seta cg_sofiaBloodFootprints 1
+/seta cg_sofiaBloodPoolChance 2.0
+/seta cg_sofiaBloodDecalChance 2.0
+/seta cg_sofiaBloodLens 1
+/seta cg_sofiaBloodLensTime 1.8
+```
+
+---
+
 ## Discord Rich Presence
 
 | CVar | Default | Values | Description |
