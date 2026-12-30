@@ -8,6 +8,30 @@
 
 #define MAX_SOFIA_BLOOD_MIST 96
 #define MAX_SOFIA_LENS_FLECKS 12
+#define MAX_SOFIA_CORPSE_CANDIDATES 16
+
+typedef struct {
+	int active;
+	int entNum;
+	vec3_t lastOrigin;
+	int settleStartMs;
+	sofia_blood_tier_t tier;
+} sofiaCorpseCandidate_t;
+
+typedef struct {
+	int active;
+	int entNum;
+	int spawnTimeMs;
+	vec3_t origin;
+	vec3_t normal;
+	float startDelaySec;
+	float growDurationSec;
+	float startRadius;
+	float maxRadius;
+	float targetAlpha;
+	float rollDeg;
+	int variant;
+} sofiaCorpsePool_t;
 
 typedef enum {
 	SOFIA_PARTICLE_MIST = 0,
@@ -52,6 +76,10 @@ static sofiaLensFleck_t s_sofiaLensFlecks[MAX_SOFIA_LENS_FLECKS];
 static int s_sofiaLensFleckHead = 0;
 static sofia_blood_drip_queue_t s_sofiaDripQueue;
 static sofia_blood_burst_throttle_t s_sofiaBurstThrottle;
+static sofiaCorpseCandidate_t s_corpseCandidates[MAX_SOFIA_CORPSE_CANDIDATES];
+static sofiaCorpsePool_t s_corpsePools[SOFIA_BLOOD_MAX_CORPSE_POOLS];
+static int s_corpsePoolHead = 0;
+static sofia_blood_tier_t s_lastWoundTier = SOFIA_BLOOD_TIER_DEFAULT;
 static uint32_t s_sofiaRngState = 0x5A17C3B1u;
 static qhandle_t s_sofiaBloodPools[SOFIA_BLOOD_POOL_COUNT][SOFIA_BLOOD_POOL_VARIANTS];
 static qhandle_t s_sofiaLensShaders[SOFIA_BLOOD_LENS_VARIANTS];
@@ -242,6 +270,10 @@ void CG_SofiaBlood_Init( void ) {
 	s_sofiaLensFleckHead = 0;
 	CG_SofiaBlood_DripQueueReset( &s_sofiaDripQueue );
 	memset( &s_sofiaBurstThrottle, 0, sizeof( s_sofiaBurstThrottle ) );
+	memset( s_corpseCandidates, 0, sizeof( s_corpseCandidates ) );
+	memset( s_corpsePools, 0, sizeof( s_corpsePools ) );
+	s_corpsePoolHead = 0;
+	s_lastWoundTier = SOFIA_BLOOD_TIER_DEFAULT;
 }
 
 qboolean CG_SofiaBlood_SpawnImpact( const vec3_t pos, const vec3_t rawExitDir, int sourceEntityNum, int fleshEntityNum ) {
@@ -269,6 +301,7 @@ qboolean CG_SofiaBlood_SpawnImpact( const vec3_t pos, const vec3_t rawExitDir, i
 
 	scale = CG_SofiaBlood_ClampScale( cg_sofiaBloodScale.value );
 	tier = CG_SofiaBlood_ClassifyWeapon( sourceEntityNum );
+	s_lastWoundTier = tier;
 	prof = CG_SofiaBlood_ProfileForTier( tier );
 	CG_SofiaBlood_PlanImpact( &prof, scale, ( tier >= SOFIA_BLOOD_TIER_HEAVY ), &s_sofiaRngState, &plan );
 
@@ -492,6 +525,203 @@ void CG_SofiaBlood_AddMist( void ) {
 	CG_SofiaBlood_EnsureCvars();
 	if ( !cg_blood.integer || !cg_sofiaBlood.integer ) {
 		return;
+	}
+
+	/* Scan for newly dead bodies & step settled corpse blood pools */
+	if ( cg.snap ) {
+		int c, p;
+		for ( c = 0; c < cg.snap->numEntities; c++ ) {
+			const entityState_t *es = &cg.snap->entities[c];
+			int entNum = es->number;
+			int alreadyTracked = 0;
+			if ( entNum == cg.snap->ps.clientNum || !( es->eFlags & EF_DEAD ) ) {
+				continue;
+			}
+			if ( es->aiChar == AICHAR_ZOMBIE || es->aiChar == AICHAR_ZOMBIE_SURV ||
+				 es->aiChar == AICHAR_ZOMBIE_FLAME || es->aiChar == AICHAR_ZOMBIE_GHOST ||
+				 es->aiChar == AICHAR_PROTOSOLDIER || es->aiChar == AICHAR_SUPERSOLDIER_LAB ||
+				 es->aiChar == AICHAR_SUPERSOLDIER ) {
+				continue;
+			}
+			for ( p = 0; p < SOFIA_BLOOD_MAX_CORPSE_POOLS; p++ ) {
+				if ( s_corpsePools[p].active && s_corpsePools[p].entNum == entNum ) {
+					alreadyTracked = 1;
+					break;
+				}
+			}
+			if ( !alreadyTracked ) {
+				for ( p = 0; p < MAX_SOFIA_CORPSE_CANDIDATES; p++ ) {
+					if ( s_corpseCandidates[p].active && s_corpseCandidates[p].entNum == entNum ) {
+						alreadyTracked = 1;
+						break;
+					}
+				}
+			}
+			if ( !alreadyTracked ) {
+				for ( p = 0; p < MAX_SOFIA_CORPSE_CANDIDATES; p++ ) {
+					if ( !s_corpseCandidates[p].active ) {
+						s_corpseCandidates[p].active = 1;
+						s_corpseCandidates[p].entNum = entNum;
+						VectorCopy( cg_entities[entNum].lerpOrigin, s_corpseCandidates[p].lastOrigin );
+						s_corpseCandidates[p].settleStartMs = cg.time;
+						s_corpseCandidates[p].tier = s_lastWoundTier;
+						break;
+					}
+				}
+			}
+		}
+
+		for ( c = 0; c < MAX_SOFIA_CORPSE_CANDIDATES; c++ ) {
+			sofiaCorpseCandidate_t *cand = &s_corpseCandidates[c];
+			vec3_t curOrg, delta;
+			if ( !cand->active ) {
+				continue;
+			}
+			VectorCopy( cg_entities[cand->entNum].lerpOrigin, curOrg );
+			VectorSubtract( curOrg, cand->lastOrigin, delta );
+			if ( VectorLength( delta ) > 2.0f ) {
+				VectorCopy( curOrg, cand->lastOrigin );
+				cand->settleStartMs = cg.time;
+				continue;
+			}
+			if ( ( cg.time - cand->settleStartMs ) < 900 ) {
+				continue;
+			}
+
+			{
+				sofia_blood_corpse_plan_t plan;
+				float scale = CG_SofiaBlood_ClampScale( cg_sofiaBloodScale.value );
+				SofiaBlood_PlanCorpsePool( cand->tier, scale, s_lastPoolVariant[SOFIA_BLOOD_POOL_SOAK], &s_sofiaRngState, &plan );
+				cand->active = 0;
+				if ( !plan.shouldSpawn ) {
+					continue;
+				}
+
+				{
+					int dup = 0;
+					for ( p = 0; p < SOFIA_BLOOD_MAX_CORPSE_POOLS; p++ ) {
+						if ( s_corpsePools[p].active ) {
+							vec3_t d;
+							VectorSubtract( curOrg, s_corpsePools[p].origin, d );
+							if ( VectorLengthSquared( d ) < ( 20.0f * 20.0f ) ) {
+								dup = 1;
+								break;
+							}
+						}
+					}
+					if ( dup ) {
+						continue;
+					}
+				}
+
+				{
+					trace_t trC, trP;
+					vec3_t start, end;
+					int cornerHit[4];
+					float cornerNZ[4], cornerZ[4];
+					float off = plan.maxRadius * 0.65f;
+					static const float ox[4] = { 1.0f, -1.0f, 0.0f, 0.0f };
+					static const float oy[4] = { 0.0f, 0.0f, 1.0f, -1.0f };
+					int k;
+
+					VectorSet( start, curOrg[0], curOrg[1], curOrg[2] + 16.0f );
+					VectorSet( end, curOrg[0], curOrg[1], curOrg[2] - 64.0f );
+					trap_CM_BoxTrace( &trC, start, end, NULL, NULL, 0, MASK_SOLID );
+
+					for ( k = 0; k < 4; k++ ) {
+						VectorSet( start, curOrg[0] + ox[k] * off, curOrg[1] + oy[k] * off, curOrg[2] + 16.0f );
+						VectorSet( end, curOrg[0] + ox[k] * off, curOrg[1] + oy[k] * off, curOrg[2] - 64.0f );
+						trap_CM_BoxTrace( &trP, start, end, NULL, NULL, 0, MASK_SOLID );
+						cornerHit[k] = ( trP.fraction < 1.0f && !trP.startsolid ) ? 1 : 0;
+						cornerNZ[k] = trP.plane.normal[2];
+						cornerZ[k] = trP.endpos[2];
+					}
+
+					if ( SofiaBlood_ValidatePoolFootprint(
+							 ( trC.fraction < 1.0f && !trC.startsolid ) ? 1 : 0,
+							 trC.surfaceFlags, trC.plane.normal, trC.endpos,
+							 cornerHit, cornerNZ, cornerZ ) ) {
+						sofiaCorpsePool_t *pool = &s_corpsePools[s_corpsePoolHead % SOFIA_BLOOD_MAX_CORPSE_POOLS];
+						s_corpsePoolHead++;
+						s_lastPoolVariant[SOFIA_BLOOD_POOL_SOAK] = plan.soakVariant;
+						pool->active = 1;
+						pool->entNum = cand->entNum;
+						pool->spawnTimeMs = cg.time;
+						VectorCopy( trC.endpos, pool->origin );
+						VectorCopy( trC.plane.normal, pool->normal );
+						pool->startDelaySec = plan.startDelaySec;
+						pool->growDurationSec = plan.growDurationSec;
+						pool->startRadius = plan.startRadius;
+						pool->maxRadius = plan.maxRadius;
+						pool->targetAlpha = plan.targetAlpha;
+						pool->rollDeg = plan.rollDeg;
+						pool->variant = plan.soakVariant;
+					}
+				}
+			}
+		}
+
+		for ( p = 0; p < SOFIA_BLOOD_MAX_CORPSE_POOLS; p++ ) {
+			const sofiaCorpsePool_t *pool = &s_corpsePools[p];
+			sofia_blood_corpse_eval_t ev;
+			qhandle_t shader;
+			vec3_t axisRight, axisUp, center, rVec, uVec, tmpR;
+			polyVert_t pVerts[4];
+			byte oxB, aB;
+			int v;
+
+			if ( !pool->active ) {
+				continue;
+			}
+			ev = SofiaBlood_EvalCorpsePool(
+				(float)( cg.time - pool->spawnTimeMs ) * 0.001f,
+				pool->startDelaySec, pool->growDurationSec,
+				pool->startRadius, pool->maxRadius, pool->targetAlpha
+			);
+			if ( !ev.active ) {
+				continue;
+			}
+			shader = s_sofiaBloodPools[SOFIA_BLOOD_POOL_SOAK][pool->variant & 3];
+			if ( !shader ) {
+				shader = cgs.media.bloodDotShaders[pool->variant % 5];
+			}
+			if ( !shader ) {
+				continue;
+			}
+
+			PerpendicularVector( tmpR, pool->normal );
+			RotatePointAroundVector( axisRight, pool->normal, tmpR, pool->rollDeg );
+			CrossProduct( pool->normal, axisRight, axisUp );
+			VectorScale( axisRight, ev.radius, rVec );
+			VectorScale( axisUp, ev.radius, uVec );
+			VectorMA( pool->origin, 0.35f, pool->normal, center );
+
+			VectorSubtract( center, rVec, pVerts[0].xyz );
+			VectorAdd( pVerts[0].xyz, uVec, pVerts[0].xyz );
+			pVerts[0].st[0] = 0.0f; pVerts[0].st[1] = 0.0f;
+
+			VectorAdd( center, rVec, pVerts[1].xyz );
+			VectorAdd( pVerts[1].xyz, uVec, pVerts[1].xyz );
+			pVerts[1].st[0] = 1.0f; pVerts[1].st[1] = 0.0f;
+
+			VectorAdd( center, rVec, pVerts[2].xyz );
+			VectorSubtract( pVerts[2].xyz, uVec, pVerts[2].xyz );
+			pVerts[2].st[0] = 1.0f; pVerts[2].st[1] = 1.0f;
+
+			VectorSubtract( center, rVec, pVerts[3].xyz );
+			VectorSubtract( pVerts[3].xyz, uVec, pVerts[3].xyz );
+			pVerts[3].st[0] = 0.0f; pVerts[3].st[1] = 1.0f;
+
+			oxB = (byte)( ev.oxidation * 235.0f );
+			aB = (byte)( ev.alpha * 255.0f );
+			for ( v = 0; v < 4; v++ ) {
+				pVerts[v].modulate[0] = oxB;
+				pVerts[v].modulate[1] = oxB;
+				pVerts[v].modulate[2] = oxB;
+				pVerts[v].modulate[3] = aB;
+			}
+			trap_R_AddPolyToScene( shader, 4, pVerts );
+		}
 	}
 
 	/* Step delayed gravity drips onto floor / snow */
