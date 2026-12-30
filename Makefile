@@ -2823,7 +2823,12 @@ Q3GOBJ_ = \
   $(B)/$(BASEGAME)/game/g_weapon.o \
   $(B)/$(BASEGAME)/game/g_sofia_common.o \
   $(B)/$(BASEGAME)/game/g_sofia_stealth.o \
+  $(B)/$(BASEGAME)/game/g_sofia_stealth_hearing.o \
+  $(B)/$(BASEGAME)/game/g_sofia_stealth_vision.o \
   $(B)/$(BASEGAME)/game/g_sofia_ai.o \
+  $(B)/$(BASEGAME)/game/g_sofia_ai_director.o \
+  $(B)/$(BASEGAME)/game/g_sofia_ai_squad.o \
+  $(B)/$(BASEGAME)/game/g_sofia_ai_tactics.o \
   $(B)/$(BASEGAME)/game/g_sofia_ballistics.o \
   $(B)/$(BASEGAME)/game/g_sofia_overlay.o \
   $(B)/$(BASEGAME)/game/g_sofia_rpc_state.o \
