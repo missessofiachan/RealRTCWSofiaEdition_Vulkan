@@ -35,6 +35,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "cg_local.h"
+#include "../sofia/cgame/cg_sofia_blood.h"
 #include "../sofia/client/cl_sofia_discord_math.h"
 #include "../ui/ui_shared.h"
 
@@ -3005,6 +3006,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence ) {
 	CG_LoadingString( "graphics" );
 
 	CG_RegisterGraphics();
+	CG_SofiaBlood_Init();
 
 	CG_LoadingString( "flamechunks" );
 

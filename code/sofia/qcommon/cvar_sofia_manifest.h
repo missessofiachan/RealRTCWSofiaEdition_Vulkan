@@ -39,6 +39,8 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "World-Space Overlay, HUD & Visual Smoothing", "g_sofiaOverlayLowHp",       "35",  "Low-HP overlay threshold" },
 	{ "World-Space Overlay, HUD & Visual Smoothing", "g_sofiaOverlaySurvTrack",   "3",   "Survival wave enemy tracking count" },
 	{ "World-Space Overlay, HUD & Visual Smoothing", "g_sofiaOverlayTrackBosses", "1",   "0/1: Track bosses on overlay" },
+	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBlood",           "1",   "0/1: Bodycam weapon-tier blood splatters, high-drag mist, drips & CQB lens flecks" },
+	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodScale",      "1.0", "0.25-3.0: Blood splatter decal and mist size multiplier" },
 
 	// Discord & Engine QoL
 	{ "Discord & Engine QoL", "cl_sofiaDiscordRPC",      "1",   "0/1: Background Discord Rich Presence client" },

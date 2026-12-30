@@ -2729,6 +2729,7 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_view.o \
   $(B)/$(BASEGAME)/cgame/cg_weapons.o \
   $(B)/$(BASEGAME)/cgame/cg_sofia_overlay.o \
+  $(B)/$(BASEGAME)/cgame/cg_sofia_blood.o \
   $(B)/$(BASEGAME)/ui/ui_shared.o \
   \
   $(B)/$(BASEGAME)/cgame/q_math.o \

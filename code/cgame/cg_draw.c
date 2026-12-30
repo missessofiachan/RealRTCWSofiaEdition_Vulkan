@@ -31,6 +31,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "cg_local.h"
 #include "../sofia/cgame/cg_sofia_overlay.h"
+#include "../sofia/cgame/cg_sofia_blood.h"
 #include "../ui/ui_shared.h"
 
 //----(SA) added to make it easier to raise/lower our statsubar by only changing one thing
@@ -4188,6 +4189,7 @@ static void CG_Draw2D(stereoFrame_t stereoFrame) {
 	}
 
 	CG_DrawSofiaOverlay();
+	CG_SofiaBlood_Draw2D();
 
 
 

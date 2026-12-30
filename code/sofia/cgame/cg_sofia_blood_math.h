@@ -1,0 +1,563 @@
+#ifndef CG_SOFIA_BLOOD_MATH_H
+#define CG_SOFIA_BLOOD_MATH_H
+
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* RealRTCW surface flag mirrors (code/qcommon/surfaceflags.h) */
+#ifndef SURF_SKY
+#define SURF_SKY 0x4
+#endif
+#ifndef SURF_NOIMPACT
+#define SURF_NOIMPACT 0x10
+#endif
+#ifndef SURF_NOMARKS
+#define SURF_NOMARKS 0x20
+#endif
+#ifndef SURF_NODRAW
+#define SURF_NODRAW 0x80
+#endif
+#ifndef SURF_GRASS
+#define SURF_GRASS 0x40000
+#endif
+#ifndef SURF_GRAVEL
+#define SURF_GRAVEL 0x80000
+#endif
+#ifndef SURF_SNOW
+#define SURF_SNOW 0x400000
+#endif
+#ifndef SURF_CARPET
+#define SURF_CARPET 0x1000000
+#endif
+
+#define SOFIA_BLOOD_MAX_WALL_DECALS 4
+#define SOFIA_BLOOD_MAX_FLOOR_DECALS 2
+#define SOFIA_BLOOD_MAX_DRIPS 16
+#define SOFIA_BLOOD_SPRAY_TIGHT 0
+#define SOFIA_BLOOD_SPRAY_EXIT_JET 1
+#define SOFIA_BLOOD_SPRAY_WIDE_BURST 2
+
+typedef enum {
+	SOFIA_BLOOD_TIER_DEFAULT = 0,
+	SOFIA_BLOOD_TIER_LIGHT,
+	SOFIA_BLOOD_TIER_HEAVY,
+	SOFIA_BLOOD_TIER_SHOTGUN,
+	SOFIA_BLOOD_TIER_ORDNANCE
+} sofia_blood_tier_t;
+
+typedef struct {
+	sofia_blood_tier_t tier;
+	float decalScale;
+	float mistScale;
+	float traceScale;
+	float clothDustRatio;
+	int minWallDecals;
+	int maxWallDecals;
+	float floorSplashChance;
+	float dripChance;
+	float sprayWeightTight;
+	float sprayWeightJet;
+	float sprayWeightBurst;
+} sofia_blood_weapon_profile_t;
+
+typedef struct {
+	int wallDecalCount;
+	float wallDecalRadii[SOFIA_BLOOD_MAX_WALL_DECALS];
+	float wallConeAnglesDeg[SOFIA_BLOOD_MAX_WALL_DECALS];
+	float wallConeAzimuthDeg[SOFIA_BLOOD_MAX_WALL_DECALS];
+	int floorDecalCount;
+	float floorDecalRadii[SOFIA_BLOOD_MAX_FLOOR_DECALS];
+	float floorScatterX[SOFIA_BLOOD_MAX_FLOOR_DECALS];
+	float floorScatterY[SOFIA_BLOOD_MAX_FLOOR_DECALS];
+	int sprayArchetype;
+	int mistPuffCount;
+	int dropletCount;
+	int spawnClothDust;
+	int queueDrip;
+	float traceDistance;
+	float mistRadiusScale;
+	float mistAlphaScale;
+	int isArterialRoll;
+} sofia_blood_impact_plan_t;
+
+typedef struct {
+	int active;
+	float pos[3];
+	int nextDripTime;
+	int remainingDrips;
+	float baseScale;
+} sofia_blood_drip_entry_t;
+
+typedef struct {
+	sofia_blood_drip_entry_t entries[SOFIA_BLOOD_MAX_DRIPS];
+	int head;
+} sofia_blood_drip_queue_t;
+
+typedef struct {
+	int windowStartMs;
+	float anchorPos[3];
+	int mistUsed;
+	int dustUsed;
+	int satelliteUsed;
+	int dripUsed;
+} sofia_blood_burst_throttle_t;
+
+static inline float CG_SofiaBlood_ClampScale( float scale ) {
+	if ( !( scale > 0.0f ) ) {
+		return 1.0f;
+	}
+	if ( scale < 0.25f ) {
+		return 0.25f;
+	}
+	if ( scale > 3.0f ) {
+		return 3.0f;
+	}
+	return scale;
+}
+
+static inline float CG_SofiaBlood_ComputeMistRadius( float startSize, float endSize, float t ) {
+	if ( t < 0.0f ) t = 0.0f;
+	if ( t > 1.0f ) t = 1.0f;
+	return startSize + ( endSize - startSize ) * t;
+}
+
+static inline uint8_t CG_SofiaBlood_ComputeMistAlphaByte( float maxAlpha, float t ) {
+	float inv, alpha;
+	int val;
+	if ( t < 0.0f ) t = 0.0f;
+	if ( t > 1.0f ) t = 1.0f;
+	inv = 1.0f - t;
+	alpha = maxAlpha * inv * inv;
+	val = (int)( alpha * 255.0f );
+	if ( val <= 0 ) return 0;
+	if ( val >= 255 ) return 255;
+	return (uint8_t)val;
+}
+
+static inline uint32_t CG_SofiaBlood_NextRandU32( uint32_t *state ) {
+	uint32_t x = *state;
+	if ( x == 0u ) {
+		x = 0x9E3779B9u;
+	}
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	*state = x;
+	return x;
+}
+
+static inline float CG_SofiaBlood_RandFloat01( uint32_t *state ) {
+	return (float)( CG_SofiaBlood_NextRandU32( state ) & 0x00FFFFFFu ) / 16777216.0f;
+}
+
+static inline float CG_SofiaBlood_RandRange( uint32_t *state, float lo, float hi ) {
+	return lo + ( hi - lo ) * CG_SofiaBlood_RandFloat01( state );
+}
+
+static inline int CG_SofiaBlood_PickShaderVariant( int numVariants, int lastVariant, uint32_t *rngState ) {
+	int idx;
+	if ( numVariants <= 1 ) {
+		return 0;
+	}
+	idx = (int)( CG_SofiaBlood_NextRandU32( rngState ) % (uint32_t)numVariants );
+	if ( idx == lastVariant ) {
+		idx = ( idx + 1 + (int)( CG_SofiaBlood_NextRandU32( rngState ) % (uint32_t)( numVariants - 1 ) ) ) % numVariants;
+	}
+	return idx;
+}
+
+static inline sofia_blood_weapon_profile_t CG_SofiaBlood_ProfileForTier( sofia_blood_tier_t tier ) {
+	sofia_blood_weapon_profile_t p;
+	p.tier = tier;
+	switch ( tier ) {
+	case SOFIA_BLOOD_TIER_LIGHT:
+		p.decalScale = 0.72f;
+		p.mistScale = 0.70f;
+		p.traceScale = 0.65f;
+		p.clothDustRatio = 0.85f;
+		p.minWallDecals = 0;
+		p.maxWallDecals = 2;
+		p.floorSplashChance = 0.35f;
+		p.dripChance = 0.15f;
+		p.sprayWeightTight = 0.62f;
+		p.sprayWeightJet = 0.28f;
+		p.sprayWeightBurst = 0.10f;
+		break;
+	case SOFIA_BLOOD_TIER_HEAVY:
+		p.decalScale = 1.20f;
+		p.mistScale = 1.20f;
+		p.traceScale = 1.40f;
+		p.clothDustRatio = 0.65f;
+		p.minWallDecals = 1;
+		p.maxWallDecals = 3;
+		p.floorSplashChance = 0.65f;
+		p.dripChance = 0.55f;
+		p.sprayWeightTight = 0.18f;
+		p.sprayWeightJet = 0.62f;
+		p.sprayWeightBurst = 0.20f;
+		break;
+	case SOFIA_BLOOD_TIER_SHOTGUN:
+		p.decalScale = 0.58f;
+		p.mistScale = 0.52f;
+		p.traceScale = 0.85f;
+		p.clothDustRatio = 0.55f;
+		p.minWallDecals = 0;
+		p.maxWallDecals = 2;
+		p.floorSplashChance = 0.40f;
+		p.dripChance = 0.45f;
+		p.sprayWeightTight = 0.15f;
+		p.sprayWeightJet = 0.25f;
+		p.sprayWeightBurst = 0.60f;
+		break;
+	case SOFIA_BLOOD_TIER_ORDNANCE:
+		p.decalScale = 1.40f;
+		p.mistScale = 1.35f;
+		p.traceScale = 1.40f;
+		p.clothDustRatio = 0.50f;
+		p.minWallDecals = 2;
+		p.maxWallDecals = 4;
+		p.floorSplashChance = 0.85f;
+		p.dripChance = 0.75f;
+		p.sprayWeightTight = 0.10f;
+		p.sprayWeightJet = 0.25f;
+		p.sprayWeightBurst = 0.65f;
+		break;
+	case SOFIA_BLOOD_TIER_DEFAULT:
+	default:
+		p.tier = SOFIA_BLOOD_TIER_DEFAULT;
+		p.decalScale = 1.00f;
+		p.mistScale = 1.00f;
+		p.traceScale = 1.00f;
+		p.clothDustRatio = 0.65f;
+		p.minWallDecals = 1;
+		p.maxWallDecals = 2;
+		p.floorSplashChance = 0.50f;
+		p.dripChance = 0.30f;
+		p.sprayWeightTight = 0.34f;
+		p.sprayWeightJet = 0.36f;
+		p.sprayWeightBurst = 0.30f;
+		break;
+	}
+	return p;
+}
+
+static inline void CG_SofiaBlood_PlanImpact(
+	const sofia_blood_weapon_profile_t *prof,
+	float masterScale,
+	int largeFlag,
+	uint32_t *rngState,
+	sofia_blood_impact_plan_t *outPlan ) {
+	float clampedScale, baseDecal, hitMod, rRoll, wRoll;
+	int span, i;
+
+	if ( !prof || !rngState || !outPlan ) {
+		return;
+	}
+
+	clampedScale = CG_SofiaBlood_ClampScale( masterScale );
+	baseDecal = ( largeFlag ? 24.0f : 17.0f ) * prof->decalScale * clampedScale;
+
+	rRoll = CG_SofiaBlood_RandFloat01( rngState );
+	outPlan->isArterialRoll = 0;
+	hitMod = 1.0f;
+	if ( prof->tier != SOFIA_BLOOD_TIER_SHOTGUN && rRoll < 0.12f ) {
+		outPlan->isArterialRoll = 1;
+		hitMod = CG_SofiaBlood_RandRange( rngState, 1.20f, 1.28f );
+	} else if ( rRoll > 0.86f ) {
+		hitMod = CG_SofiaBlood_RandRange( rngState, 0.68f, 0.82f );
+	}
+
+	span = prof->maxWallDecals - prof->minWallDecals;
+	outPlan->wallDecalCount = prof->minWallDecals + ( span > 0 ? (int)( CG_SofiaBlood_NextRandU32( rngState ) % (uint32_t)( span + 1 ) ) : 0 );
+	if ( outPlan->isArterialRoll && outPlan->wallDecalCount < SOFIA_BLOOD_MAX_WALL_DECALS ) {
+		outPlan->wallDecalCount++;
+	}
+	if ( outPlan->wallDecalCount < 0 ) outPlan->wallDecalCount = 0;
+	if ( outPlan->wallDecalCount > SOFIA_BLOOD_MAX_WALL_DECALS ) outPlan->wallDecalCount = SOFIA_BLOOD_MAX_WALL_DECALS;
+
+	for ( i = 0; i < SOFIA_BLOOD_MAX_WALL_DECALS; i++ ) {
+		if ( i == 0 ) {
+			outPlan->wallDecalRadii[i] = baseDecal * hitMod * CG_SofiaBlood_RandRange( rngState, 0.85f, 1.15f );
+			outPlan->wallConeAnglesDeg[i] = CG_SofiaBlood_RandRange( rngState, 0.0f, 4.5f );
+			outPlan->wallConeAzimuthDeg[i] = CG_SofiaBlood_RandRange( rngState, 0.0f, 360.0f );
+		} else {
+			float satMult = CG_SofiaBlood_RandRange( rngState, 0.35f, 0.68f );
+			float jitter = CG_SofiaBlood_RandRange( rngState, 0.72f, 1.28f );
+			outPlan->wallDecalRadii[i] = baseDecal * hitMod * satMult * jitter;
+			outPlan->wallConeAnglesDeg[i] = CG_SofiaBlood_RandRange( rngState, 8.0f, 28.0f );
+			outPlan->wallConeAzimuthDeg[i] = CG_SofiaBlood_RandRange( rngState, 0.0f, 360.0f );
+		}
+	}
+
+	outPlan->floorDecalCount = 0;
+	if ( CG_SofiaBlood_RandFloat01( rngState ) < prof->floorSplashChance ) {
+		outPlan->floorDecalCount = 1;
+		if ( prof->tier == SOFIA_BLOOD_TIER_ORDNANCE || ( outPlan->isArterialRoll && CG_SofiaBlood_RandFloat01( rngState ) < 0.55f ) ) {
+			outPlan->floorDecalCount = 2;
+		}
+	}
+	for ( i = 0; i < SOFIA_BLOOD_MAX_FLOOR_DECALS; i++ ) {
+		outPlan->floorDecalRadii[i] = baseDecal * CG_SofiaBlood_RandRange( rngState, 0.70f, 1.10f ) * ( i == 0 ? 1.0f : 0.65f );
+		outPlan->floorScatterX[i] = CG_SofiaBlood_RandRange( rngState, -16.0f, 16.0f );
+		outPlan->floorScatterY[i] = CG_SofiaBlood_RandRange( rngState, -16.0f, 16.0f );
+	}
+
+	wRoll = CG_SofiaBlood_RandFloat01( rngState );
+	if ( wRoll < prof->sprayWeightTight ) {
+		outPlan->sprayArchetype = SOFIA_BLOOD_SPRAY_TIGHT;
+	} else if ( wRoll < prof->sprayWeightTight + prof->sprayWeightJet ) {
+		outPlan->sprayArchetype = SOFIA_BLOOD_SPRAY_EXIT_JET;
+	} else {
+		outPlan->sprayArchetype = SOFIA_BLOOD_SPRAY_WIDE_BURST;
+	}
+
+	if ( outPlan->sprayArchetype == SOFIA_BLOOD_SPRAY_TIGHT ) {
+		outPlan->mistPuffCount = ( prof->tier == SOFIA_BLOOD_TIER_SHOTGUN ) ? 1 : 2;
+		outPlan->dropletCount = 1;
+	} else if ( outPlan->sprayArchetype == SOFIA_BLOOD_SPRAY_EXIT_JET ) {
+		outPlan->mistPuffCount = 3 + ( CG_SofiaBlood_NextRandU32( rngState ) & 1 );
+		outPlan->dropletCount = 2;
+	} else {
+		outPlan->mistPuffCount = ( prof->tier == SOFIA_BLOOD_TIER_SHOTGUN ) ? 2 : 3;
+		outPlan->dropletCount = 3 + (int)( CG_SofiaBlood_NextRandU32( rngState ) % 3 );
+	}
+
+	outPlan->spawnClothDust = ( CG_SofiaBlood_RandFloat01( rngState ) < prof->clothDustRatio ) ? 1 : 0;
+	outPlan->queueDrip = ( outPlan->isArterialRoll || CG_SofiaBlood_RandFloat01( rngState ) < prof->dripChance ) ? 1 : 0;
+	outPlan->traceDistance = 128.0f * prof->traceScale;
+	outPlan->mistRadiusScale = prof->mistScale * clampedScale;
+	outPlan->mistAlphaScale = ( largeFlag ? 1.0f : 0.90f );
+}
+
+static inline void CG_SofiaBlood_ClampExitDir( const float inDir[3], float outDir[3] ) {
+	float x = inDir ? inDir[0] : 1.0f;
+	float y = inDir ? inDir[1] : 0.0f;
+	float z = inDir ? inDir[2] : 0.0f;
+	float len;
+
+	if ( z > 0.20f ) {
+		z = 0.20f;
+	} else if ( z < -0.35f ) {
+		z = -0.35f;
+	}
+	len = sqrtf( x * x + y * y + z * z );
+	if ( len < 1e-4f ) {
+		outDir[0] = 1.0f;
+		outDir[1] = 0.0f;
+		outDir[2] = 0.0f;
+		return;
+	}
+	outDir[0] = x / len;
+	outDir[1] = y / len;
+	outDir[2] = z / len;
+}
+
+static inline void CG_SofiaBlood_ComputeWallTransfer(
+	float traceFraction,
+	float baseRadius,
+	float baseAlpha,
+	float *outRadius,
+	float *outAlpha,
+	float *outExtraSpreadDeg ) {
+	float t = traceFraction;
+	if ( t < 0.0f ) t = 0.0f;
+	if ( t > 1.0f ) t = 1.0f;
+	if ( t < 0.30f ) {
+		if ( outRadius ) *outRadius = baseRadius;
+		if ( outAlpha ) *outAlpha = baseAlpha;
+		if ( outExtraSpreadDeg ) *outExtraSpreadDeg = 0.0f;
+	} else {
+		float u = ( t - 0.30f ) / 0.70f;
+		if ( outRadius ) *outRadius = baseRadius * ( 1.0f - 0.45f * u );
+		if ( outAlpha ) *outAlpha = baseAlpha * ( 1.0f - 0.25f * u );
+		if ( outExtraSpreadDeg ) *outExtraSpreadDeg = 10.0f * u;
+	}
+}
+
+static inline int CG_SofiaBlood_EvalSurface(
+	int surfaceFlags,
+	float *outRadiusMult,
+	float *outAlphaMult ) {
+	if ( surfaceFlags & ( SURF_SKY | SURF_NOIMPACT | SURF_NODRAW | SURF_NOMARKS ) ) {
+		if ( outRadiusMult ) *outRadiusMult = 0.0f;
+		if ( outAlphaMult ) *outAlphaMult = 0.0f;
+		return 0;
+	}
+	if ( surfaceFlags & ( SURF_SNOW | SURF_GRASS | SURF_GRAVEL | SURF_CARPET ) ) {
+		if ( outRadiusMult ) *outRadiusMult = 1.12f;
+		if ( outAlphaMult ) *outAlphaMult = 0.96f;
+		return 1;
+	}
+	if ( outRadiusMult ) *outRadiusMult = 0.95f;
+	if ( outAlphaMult ) *outAlphaMult = 1.00f;
+	return 1;
+}
+
+static inline float CG_SofiaBlood_ComputeDragDisplacement( float initialSpeed, float dragCoeff, float dtSec ) {
+	if ( dtSec <= 0.0f ) return 0.0f;
+	if ( dragCoeff <= 1e-4f ) return initialSpeed * dtSec;
+	return initialSpeed * ( 1.0f - expf( -dragCoeff * dtSec ) ) / dragCoeff;
+}
+
+static inline float CG_SofiaBlood_ComputeDropletGravityDrop( float dtSec, float gravity ) {
+	if ( dtSec <= 0.0f ) return 0.0f;
+	return 0.5f * gravity * dtSec * dtSec;
+}
+
+static inline void CG_SofiaBlood_DripQueueReset( sofia_blood_drip_queue_t *q ) {
+	int i;
+	if ( !q ) return;
+	q->head = 0;
+	for ( i = 0; i < SOFIA_BLOOD_MAX_DRIPS; i++ ) {
+		q->entries[i].active = 0;
+	}
+}
+
+static inline void CG_SofiaBlood_DripQueuePush(
+	sofia_blood_drip_queue_t *q,
+	const float pos[3],
+	int nowMs,
+	int dripCount,
+	float baseScale ) {
+	sofia_blood_drip_entry_t *e;
+	if ( !q || !pos || dripCount <= 0 ) return;
+	e = &q->entries[q->head % SOFIA_BLOOD_MAX_DRIPS];
+	q->head = ( q->head + 1 ) % SOFIA_BLOOD_MAX_DRIPS;
+	e->active = 1;
+	e->pos[0] = pos[0];
+	e->pos[1] = pos[1];
+	e->pos[2] = pos[2];
+	e->nextDripTime = nowMs + 350;
+	e->remainingDrips = dripCount;
+	e->baseScale = baseScale;
+}
+
+static inline int CG_SofiaBlood_DripQueueStep(
+	sofia_blood_drip_queue_t *q,
+	int nowMs,
+	float outPos[3],
+	float *outScale ) {
+	int i;
+	if ( !q ) return 0;
+	for ( i = 0; i < SOFIA_BLOOD_MAX_DRIPS; i++ ) {
+		sofia_blood_drip_entry_t *e = &q->entries[i];
+		if ( !e->active || e->remainingDrips <= 0 ) {
+			e->active = 0;
+			continue;
+		}
+		if ( nowMs >= e->nextDripTime ) {
+			if ( outPos ) {
+				outPos[0] = e->pos[0];
+				outPos[1] = e->pos[1];
+				outPos[2] = e->pos[2];
+			}
+			if ( outScale ) {
+				*outScale = e->baseScale;
+			}
+			e->remainingDrips--;
+			e->nextDripTime = nowMs + 280;
+			if ( e->remainingDrips <= 0 ) {
+				e->active = 0;
+			}
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static inline int CG_SofiaBlood_ShouldTriggerLensFleck(
+	float distToCam,
+	float forwardDot,
+	int isZoomed,
+	sofia_blood_tier_t tier ) {
+	if ( isZoomed || distToCam <= 1.0f || distToCam >= 84.0f || forwardDot <= 0.35f ) {
+		return 0;
+	}
+	if ( tier == SOFIA_BLOOD_TIER_HEAVY ||
+		 tier == SOFIA_BLOOD_TIER_SHOTGUN ||
+		 tier == SOFIA_BLOOD_TIER_ORDNANCE ) {
+		return 1;
+	}
+	return ( distToCam < 56.0f ) ? 1 : 0;
+}
+
+static inline void CG_SofiaBlood_GeneratePeripheralFleckPos(
+	uint32_t *rngState,
+	float *outNormX,
+	float *outNormY ) {
+	float ang = CG_SofiaBlood_RandRange( rngState, 0.0f, 6.2831853f );
+	float rad = CG_SofiaBlood_RandRange( rngState, 0.72f, 0.94f );
+	if ( outNormX ) *outNormX = cosf( ang ) * rad;
+	if ( outNormY ) *outNormY = sinf( ang ) * rad;
+}
+
+static inline void CG_SofiaBlood_BurstAcquire(
+	sofia_blood_burst_throttle_t *throttle,
+	int nowMs,
+	const float pos[3],
+	int reqMist,
+	int reqDust,
+	int reqSat,
+	int reqDrip,
+	int *outMist,
+	int *outDust,
+	int *outSat,
+	int *outDrip ) {
+	float dx, dy, dz, distSq;
+	int sameWindow = 0;
+
+	if ( !throttle || !pos ) {
+		if ( outMist ) *outMist = reqMist;
+		if ( outDust ) *outDust = reqDust;
+		if ( outSat ) *outSat = reqSat;
+		if ( outDrip ) *outDrip = reqDrip;
+		return;
+	}
+
+	dx = pos[0] - throttle->anchorPos[0];
+	dy = pos[1] - throttle->anchorPos[1];
+	dz = pos[2] - throttle->anchorPos[2];
+	distSq = dx * dx + dy * dy + dz * dz;
+
+	if ( ( nowMs - throttle->windowStartMs ) >= 0 &&
+		 ( nowMs - throttle->windowStartMs ) <= 45 &&
+		 distSq <= ( 64.0f * 64.0f ) ) {
+		sameWindow = 1;
+	}
+
+	if ( !sameWindow ) {
+		throttle->windowStartMs = nowMs;
+		throttle->anchorPos[0] = pos[0];
+		throttle->anchorPos[1] = pos[1];
+		throttle->anchorPos[2] = pos[2];
+		throttle->mistUsed = 0;
+		throttle->dustUsed = 0;
+		throttle->satelliteUsed = 0;
+		throttle->dripUsed = 0;
+	}
+
+	{
+		int availMist = 8 - throttle->mistUsed;
+		int availDust = 2 - throttle->dustUsed;
+		int availSat = 4 - throttle->satelliteUsed;
+		int availDrip = 2 - throttle->dripUsed;
+
+		int gMist = ( reqMist < availMist ) ? reqMist : ( availMist > 0 ? availMist : 0 );
+		int gDust = ( reqDust < availDust ) ? reqDust : ( availDust > 0 ? availDust : 0 );
+		int gSat = ( reqSat < availSat ) ? reqSat : ( availSat > 0 ? availSat : 0 );
+		int gDrip = ( reqDrip < availDrip ) ? reqDrip : ( availDrip > 0 ? availDrip : 0 );
+
+		throttle->mistUsed += gMist;
+		throttle->dustUsed += gDust;
+		throttle->satelliteUsed += gSat;
+		throttle->dripUsed += gDrip;
+
+		if ( outMist ) *outMist = gMist;
+		if ( outDust ) *outDust = gDust;
+		if ( outSat ) *outSat = gSat;
+		if ( outDrip ) *outDrip = gDrip;
+	}
+}
+
+#endif /* CG_SOFIA_BLOOD_MATH_H */

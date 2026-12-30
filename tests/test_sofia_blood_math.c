@@ -1,0 +1,130 @@
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include "sofia/cgame/cg_sofia_blood_math.h"
+
+static void test_randomization_and_ordering( void ) {
+	sofia_blood_tier_t tiers[5] = {
+		SOFIA_BLOOD_TIER_LIGHT,
+		SOFIA_BLOOD_TIER_HEAVY,
+		SOFIA_BLOOD_TIER_SHOTGUN,
+		SOFIA_BLOOD_TIER_ORDNANCE,
+		SOFIA_BLOOD_TIER_DEFAULT
+	};
+	float meanRadius[5] = { 0 };
+	float meanTrace[5] = { 0 };
+	int tIdx;
+
+	for ( tIdx = 0; tIdx < 5; tIdx++ ) {
+		sofia_blood_weapon_profile_t prof = CG_SofiaBlood_ProfileForTier( tiers[tIdx] );
+		uint32_t rng = 0x12345678u + (uint32_t)tIdx * 997u;
+		int minCount = 99, maxCount = -1;
+		int seenArch[3] = { 0, 0, 0 };
+		int lastVar = -1;
+		int s;
+
+		for ( s = 0; s < 200; s++ ) {
+			sofia_blood_impact_plan_t plan;
+			int var;
+			CG_SofiaBlood_PlanImpact( &prof, 1.0f, ( s & 1 ), &rng, &plan );
+			assert( plan.wallDecalCount >= 0 && plan.wallDecalCount <= SOFIA_BLOOD_MAX_WALL_DECALS );
+			assert( plan.floorDecalCount >= 0 && plan.floorDecalCount <= SOFIA_BLOOD_MAX_FLOOR_DECALS );
+			assert( plan.traceDistance > 0.0f && !isnan( plan.traceDistance ) );
+			assert( plan.mistRadiusScale > 0.0f && !isnan( plan.mistRadiusScale ) );
+			assert( plan.wallDecalRadii[0] > 0.0f && !isnan( plan.wallDecalRadii[0] ) );
+
+			if ( plan.wallDecalCount < minCount ) minCount = plan.wallDecalCount;
+			if ( plan.wallDecalCount > maxCount ) maxCount = plan.wallDecalCount;
+			seenArch[plan.sprayArchetype] = 1;
+
+			var = CG_SofiaBlood_PickShaderVariant( 5, lastVar, &rng );
+			assert( var >= 0 && var < 5 && var != lastVar );
+			lastVar = var;
+
+			meanRadius[tIdx] += plan.wallDecalRadii[0];
+			meanTrace[tIdx] += plan.traceDistance;
+		}
+		meanRadius[tIdx] /= 200.0f;
+		meanTrace[tIdx] /= 200.0f;
+		assert( maxCount > minCount );
+		assert( seenArch[0] + seenArch[1] + seenArch[2] >= 2 );
+	}
+
+	assert( meanRadius[1] > meanRadius[0] );
+	assert( meanTrace[1] > meanTrace[0] );
+	assert( meanRadius[2] < meanRadius[4] );
+	assert( meanRadius[3] >= meanRadius[1] );
+}
+
+static void test_realism_math( void ) {
+	float r1, a1, s1, r2, a2, s2, r3, a3, s3;
+	CG_SofiaBlood_ComputeWallTransfer( 0.10f, 20.0f, 0.90f, &r1, &a1, &s1 );
+	CG_SofiaBlood_ComputeWallTransfer( 0.50f, 20.0f, 0.90f, &r2, &a2, &s2 );
+	CG_SofiaBlood_ComputeWallTransfer( 0.90f, 20.0f, 0.90f, &r3, &a3, &s3 );
+	assert( r1 > r2 && r2 > r3 );
+	assert( a1 >= a2 && a2 > a3 );
+	assert( s1 < s2 && s2 < s3 );
+
+	{
+		float rm, am;
+		assert( CG_SofiaBlood_EvalSurface( SURF_SKY, &rm, &am ) == 0 );
+		assert( CG_SofiaBlood_EvalSurface( SURF_NOIMPACT, &rm, &am ) == 0 );
+		assert( CG_SofiaBlood_EvalSurface( SURF_NODRAW, &rm, &am ) == 0 );
+		assert( CG_SofiaBlood_EvalSurface( SURF_SNOW, &rm, &am ) == 1 && rm > 1.05f );
+		assert( CG_SofiaBlood_EvalSurface( 0, &rm, &am ) == 1 && rm < 1.0f );
+	}
+
+	{
+		float inUp[3] = { 0.4f, 0.0f, 1.0f };
+		float outDir[3];
+		CG_SofiaBlood_ClampExitDir( inUp, outDir );
+		assert( outDir[2] <= 0.45f );
+	}
+
+	assert( CG_SofiaBlood_ComputeDragDisplacement( 100.0f, 6.0f, 0.5f ) < 50.0f );
+	assert( CG_SofiaBlood_ComputeDropletGravityDrop( 1.0f, 220.0f ) > 100.0f );
+
+	{
+		sofia_blood_drip_queue_t q;
+		float pos[3] = { 10.0f, 20.0f, 30.0f };
+		float outP[3], outS;
+		int i;
+		CG_SofiaBlood_DripQueueReset( &q );
+		for ( i = 0; i < 20; i++ ) {
+			CG_SofiaBlood_DripQueuePush( &q, pos, 1000 + i, 2, 10.0f );
+		}
+		assert( CG_SofiaBlood_DripQueueStep( &q, 1400, outP, &outS ) == 1 );
+	}
+
+	{
+		uint32_t rng = 0xCAFEBABEu;
+		int i;
+		assert( CG_SofiaBlood_ShouldTriggerLensFleck( 40.0f, 0.8f, 1, SOFIA_BLOOD_TIER_SHOTGUN ) == 0 );
+		assert( CG_SofiaBlood_ShouldTriggerLensFleck( 120.0f, 0.8f, 0, SOFIA_BLOOD_TIER_SHOTGUN ) == 0 );
+		assert( CG_SofiaBlood_ShouldTriggerLensFleck( 40.0f, 0.8f, 0, SOFIA_BLOOD_TIER_SHOTGUN ) == 1 );
+		for ( i = 0; i < 50; i++ ) {
+			float nx, ny, r;
+			CG_SofiaBlood_GeneratePeripheralFleckPos( &rng, &nx, &ny );
+			r = sqrtf( nx * nx + ny * ny );
+			assert( r >= 0.70f && r <= 0.96f );
+		}
+	}
+
+	{
+		sofia_blood_burst_throttle_t bt = { 0 };
+		float p[3] = { 0.0f, 0.0f, 0.0f };
+		int gm, gd, gs, gr, totM = 0, i;
+		for ( i = 0; i < 8; i++ ) {
+			CG_SofiaBlood_BurstAcquire( &bt, 1000, p, 3, 1, 2, 1, &gm, &gd, &gs, &gr );
+			totM += gm;
+		}
+		assert( totM <= 8 );
+	}
+}
+
+int main( void ) {
+	test_randomization_and_ordering();
+	test_realism_math();
+	printf( "test_sofia_blood_math: all tests passed!\n" );
+	return 0;
+}
