@@ -2730,6 +2730,11 @@ Q3CGOBJ_ = \
   $(B)/$(BASEGAME)/cgame/cg_weapons.o \
   $(B)/$(BASEGAME)/cgame/cg_sofia_overlay.o \
   $(B)/$(BASEGAME)/cgame/cg_sofia_blood.o \
+  $(B)/$(BASEGAME)/cgame/cg_sofia_blood_decals.o \
+  $(B)/$(BASEGAME)/cgame/cg_sofia_blood_footprints.o \
+  $(B)/$(BASEGAME)/cgame/cg_sofia_blood_lens.o \
+  $(B)/$(BASEGAME)/cgame/cg_sofia_blood_particles.o \
+  $(B)/$(BASEGAME)/cgame/cg_sofia_blood_pools.o \
   $(B)/$(BASEGAME)/ui/ui_shared.o \
   \
   $(B)/$(BASEGAME)/cgame/q_math.o \
