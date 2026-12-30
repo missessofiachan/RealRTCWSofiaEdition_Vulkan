@@ -6,6 +6,48 @@ The project focuses on modernizing the engine, expanding gameplay systems, and i
 
 ---
 
+# Sofia Edition
+
+This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/renderer_vk/`)**, **decoupled `code/renderercommon/`**, and the core **Sofia Edition** subsystems:
+
+## Sofia Edition Systems
+
+- **Vulkan Renderer (`code/renderer_vk/`, `code/sdl/sdl_vkimp.c`, `code/renderercommon/`):**
+  - **Vulkan Default (`cl_renderer "vulkan"`):** Dynamically loaded at runtime via SDL3 (`SDL_Vulkan_LoadLibrary`, `SDL_WINDOW_VULKAN`, Wayland HiDPI `SDL_GetWindowSizeInPixels`, zero `-lvulkan` hard link), with 44 GLSL shaders compiled to SPIR-V via `glslc` (`embed_shaders.py`) and embedded at build time.
+  - **GPU-Driven Pipeline:** Compute-shader world culling (`world_cull.comp`) with indirect draws, bindless 2D/3D texture batching, GPU-side MD3/MDC vertex interpolation and `MDS` skeletal skinning (`tr3d_skin.vert`), instanced foliage, and disk pipeline caching (`vkpipelines.bin`).
+  - **Visual Quality & Graphics Menu Parity:** Full Graphics menu support (MSAA `r_ext_multisample` with Alpha-to-Coverage on alpha-tested surfaces, 16x Anisotropic Filtering `r_ext_max_anisotropy`, Trilinear/Bilinear `r_textureMode`), **Reversed-Z 32-bit floating-point depth buffer (`D32_SFLOAT_S8_UINT`)** eliminating long-range Z-fighting, negative mipmap LOD bias (`r_mipLodBias -0.35`, live-reloadable and auto-adjusted for `r_scale`), 16-bit HDR offscreen target (`r_hdr 1`) with 8-bit output dithering, smooth per-pixel radial HDR dynamic lights on world geometry, models, and weapons (`r_dlightMode 2`), depth-faded soft particles (`r_softParticles 1`, `r_sofiaSoftParticleRange 24.0`, with MSAA multi-sample nearest-depth resolve), internal render scaling / supersampling (`r_scale`), bullet-hole/blood-splat decals and blob shadows (`cg_shadows 1`), automatic subtractive decal shader synthesis for Wolf:ET `.shadow` vehicle/prop textures (such as the ET SP Opel Blitz), and Vulkan GPU timestamp queries for `sofia_profiler`. Post-processing tuning (Bloom, CAS sharpening, reversed-Z SSAO) and advanced shadow modes (`r_vkShadows`, `cg_shadows 2`, `r_rtShadows`) are experimental/WIP and tracked in `docs/TODO.md`.
+  - **OpenGL1 Fallback (`cl_renderer "opengl1"`):** Upstream `renderer_sp_opengl1_x86_64.so` coexists cleanly and is used automatically if Vulkan fails to load.
+- **OpenAL EFX Audio & Acoustics (`code/sofia/client/snd_sofia_*`):**
+  - **5-ray EFX Occlusion:** Real-time BSP + dynamic `SOLID_BMODEL` door/elevator low-pass filtering (`s_sofiaOcclusion`).
+  - **14-ray Geometry-Driven EFX EAXREVERB:** Continuous room-size, sky-ratio, and surface-absorption reverb (`s_sofiaReverb`).
+  - **Acoustics & Limiter:** OpenAL Soft HRTF (`s_sofiaHRTF`), distance-based HF air absorption (`s_sofiaAirAbsorption`), virtual doorway/corner diffraction (`s_sofiaDiffraction`), anti-repetition micro-variation (`s_sofiaMicroVar`), volumetric `AL_SOFT_source_radius` (`s_sofiaSourceRadius`), `ALC_OUTPUT_LIMITER_SOFT` (`s_sofiaLimiter`), blast ducking (`s_sofiaBlastDuck`), Cubic/BSinc24 source resampling (`s_sofiaResampler 2`), PVS/range loop phase-locking (`s_sofiaLoopPhaseLock 1`), automatic device hot-plug (`s_sofiaHotplug 1`, `ALC_SOFT_reopen_device`), and an off-thread ray-trace worker (`snd_sofia_worker`, `CM_RayTraceReadOnly`, thread-safe `cm_patch.c`).
+- **Small-Arms Ballistics (`code/sofia/game/g_sofia_ballistics*`):**
+  - Sub-stepped physical projectile simulation (`g_sofiaBallistics 1`, active when `g_realism 1`) with gravity drop, aerodynamic drag, surface-flag-aware material penetration, shallow-angle ricochet, and per-weapon falloff curves.
+- **Tactical AI, Stealth & Survival (`code/sofia/game/g_sofia_ai*`, `ai_sofia_*`, `g_sofia_stealth*`):**
+  - Utility-scored action selection, last-known-position (LKP) belief/memory, room-level portal/doorway squad planner, 1D AI Director pacing, squad morale (`STEADY` / `SHAKEN` / `BROKEN`), contextual squad callouts, and hardcore difficulty presets (`g_sofiaAiHardcore` `0`–`4`).
+  - Gradual stealth suspicion, lightgrid (`R_LightForPoint`) & crouch visibility scaling, BSP acoustic path hearing (`g_sofia_acoustic_path_math.h`), and Survival wave-spawning/last-enemy deadlock fixes (`ai_cast_survival.c`).
+- **World-Space Overlays (`g_sofia_overlay`, `cg_sofia_overlay`):**
+  - Secret, treasure (`GOLD`), navigation (`ENTRY`/`EXIT`), and objective waypoints (`cg_sofiaSecretOverlay`, `cg_sofiaTreasureOverlay`, `cg_sofiaNavOverlay`, `cg_sofiaObjectiveOverlay`) with distance, focus-only, offscreen dots, and optional LOS filtering.
+- **Realistic Blood FX (`code/sofia/cgame/cg_sofia_blood*`):**
+  - Weapon-tier blood splatter system (`cg_sofiaBlood 1`, `cg_sofiaBloodScale 1.0`, (WIP)`cg_sofiaBloodFootprints 1`, `cg_sofiaBloodLens 1`, `cg_sofiaBloodLensTime 1.8`, respects `com_blood` and native zombie/metal effects) coupled with RealRTCW's `CG_Bleed` that probabilistically mixes the 5 categorized `512x512` RGBA sprite pools (`primary`, `streak`, `cluster`, `soak`, `puff`), procedural weathered WWII boot-sole decals (`boot_left`/`boot_right`), and `lens_01..08` non-circular peripheral droplet flecks in `zzzz_sofia_blood.pk3` with stock `bloodDotShaders[0..4]`, `bloodCloudShader`, and `smokePuffShader` (~70/30 decals, ~75/25 mist). Features anti-repeat decal rotation, clamped horizontal exit direction, distance-attenuated wall transfer, surface-aware snow/grass/gravel/carpet soak, entry cloth/dust micro-puffs, high-drag exit mist & falling droplets, delayed floor drips, slow-expanding stair/ledge-safe corpse blood pools (`24`-slot ring buffer), restrained 4–6 step fading blood footprints when walking through fresh corpse pools (with immediate water wash-off), burst throttling, and restrained point-blank peripheral lens flecks (suppressed while zoomed/scoped).
+- **Off-Thread Discord Rich Presence (`cl_sofia_discord`):**
+  - Zero-stall background IPC (`cl_sofiaDiscordRPC 1`) reporting map name, Survival wave, HP%, active weapon, secrets, and gold.
+- **Historical WWII Weapon Names on HUD (`cg_main.c`):**
+  - Maps weapon item print names (`cgs.itemPrintNames`) to full historical WWII designations (e.g. `Karabiner 98k (Kar98k)`, `Sturmgewehr 44 (StG 44)`, `Colt M1911A1`, `Flammenwerfer 41`) on the in-game HUD and weapon wheel.
+- **Engine, Modpack QoL & Profiler (`files.c`, `cvar.c`, `common.c`, `code/sofia/qcommon/`):**
+  - FNV-1a-verified `pk3cache.dat` (`fs_pk3Cache 1`) and raised file, hash, and CVar table limits for large Workshop/modpack loads (15,000+ files).
+  - Async disk I/O worker (`sys_sofia_asyncio`).
+  - Auto-sized `com_hunkMegs` (`Com_AutoHunkMegs`, `0` = auto-size up to 2048 MB from system RAM) using `size_t` `s_hunkTotal`.
+  - Auto-generated `sofia_cvars.cfg` (`Cvar_WriteSofiaVariables` / `Cvar_RegisterSofiaDefaults`) with inline descriptions for every live Sofia CVar (zero dead CVars), plus shared user configs (`realrtcw_binds.cfg`, `realrtcw_cvars.cfg`, `sofia_cvars.cfg`) across `fs_game` mods so switching mods keeps Vulkan and all settings intact.
+  - Microsecond-accurate frame pacing (`com_microFramePacing 1`) via `Sys_Microseconds()` for exact 144/165/240 Hz `com_maxfps` caps without integer-millisecond drift.
+  - Raw SDL3 mouse input (`sdl_input.c`): disables OS pointer scaling (`SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE=0`), preserves sub-pixel fractional deltas across frames, and coalesces high-polling-rate motion events into one `SE_MOUSE` event per frame.
+  - Main menu and mod savegame loading fixes (`SV_LoadGame_f` supporting `g_gametype 0` and `lastcheckpoint` from the main menu).
+  - Default-on `sofia_profiler` (`sofia_perf.log`, `sofia_prof`, `sofia_stalls`, Vulkan GPU timestamps, `scr_update`/`render_endframe` zones in `cl_scrn.c`, Perfetto trace export via `sofia_prof_dump`).
+- **Native Linux Steamshim Launcher (`code/steamshim/launcher/steamshim_parent_linux.c`):**
+  - Native Linux Steam Achievements, Stats, Workshop, and Steam Rich Presence via `./launcher # %command%`.
+
+---
+
 ## ✨ Features
 
 ### Engine & Platform
@@ -57,48 +99,6 @@ The original id Software README that accompanied the RTCW source release is pres
 
 - **GOG**  
   https://www.gog.com/en/game/realrtcw
-
----
-
-# Sofia Edition
-
-This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/renderer_vk/`)**, **decoupled `code/renderercommon/`**, and the core **Sofia Edition** subsystems:
-
-## Sofia Edition Systems
-
-- **Vulkan Renderer (`code/renderer_vk/`, `code/sdl/sdl_vkimp.c`, `code/renderercommon/`):**
-  - **Vulkan Default (`cl_renderer "vulkan"`):** Dynamically loaded at runtime via SDL3 (`SDL_Vulkan_LoadLibrary`, `SDL_WINDOW_VULKAN`, Wayland HiDPI `SDL_GetWindowSizeInPixels`, zero `-lvulkan` hard link), with 44 GLSL shaders compiled to SPIR-V via `glslc` (`embed_shaders.py`) and embedded at build time.
-  - **GPU-Driven Pipeline:** Compute-shader world culling (`world_cull.comp`) with indirect draws, bindless 2D/3D texture batching, GPU-side MD3/MDC vertex interpolation and `MDS` skeletal skinning (`tr3d_skin.vert`), instanced foliage, and disk pipeline caching (`vkpipelines.bin`).
-  - **Visual Quality & Graphics Menu Parity:** Full Graphics menu support (MSAA `r_ext_multisample` with Alpha-to-Coverage on alpha-tested surfaces, 16x Anisotropic Filtering `r_ext_max_anisotropy`, Trilinear/Bilinear `r_textureMode`), **Reversed-Z 32-bit floating-point depth buffer (`D32_SFLOAT_S8_UINT`)** eliminating long-range Z-fighting, negative mipmap LOD bias (`r_mipLodBias -0.35`, live-reloadable and auto-adjusted for `r_scale`), 16-bit HDR offscreen target (`r_hdr 1`) with 8-bit output dithering, smooth per-pixel radial HDR dynamic lights on world geometry, models, and weapons (`r_dlightMode 2`), depth-faded soft particles (`r_softParticles 1`, `r_sofiaSoftParticleRange 24.0`, with MSAA multi-sample nearest-depth resolve), internal render scaling / supersampling (`r_scale`), bullet-hole/blood-splat decals and blob shadows (`cg_shadows 1`), automatic subtractive decal shader synthesis for Wolf:ET `.shadow` vehicle/prop textures (such as the ET SP Opel Blitz), and Vulkan GPU timestamp queries for `sofia_profiler`. Post-processing tuning (Bloom, CAS sharpening, reversed-Z SSAO) and advanced shadow modes (`r_vkShadows`, `cg_shadows 2`, `r_rtShadows`) are experimental/WIP and tracked in `docs/TODO.md`.
-  - **OpenGL1 Fallback (`cl_renderer "opengl1"`):** Upstream `renderer_sp_opengl1_x86_64.so` coexists cleanly and is used automatically if Vulkan fails to load.
-- **OpenAL EFX Audio & Acoustics (`code/sofia/client/snd_sofia_*`):**
-  - **5-ray EFX Occlusion:** Real-time BSP + dynamic `SOLID_BMODEL` door/elevator low-pass filtering (`s_sofiaOcclusion`).
-  - **14-ray Geometry-Driven EFX EAXREVERB:** Continuous room-size, sky-ratio, and surface-absorption reverb (`s_sofiaReverb`).
-  - **Acoustics & Limiter:** OpenAL Soft HRTF (`s_sofiaHRTF`), distance-based HF air absorption (`s_sofiaAirAbsorption`), virtual doorway/corner diffraction (`s_sofiaDiffraction`), anti-repetition micro-variation (`s_sofiaMicroVar`), volumetric `AL_SOFT_source_radius` (`s_sofiaSourceRadius`), `ALC_OUTPUT_LIMITER_SOFT` (`s_sofiaLimiter`), blast ducking (`s_sofiaBlastDuck`), Cubic/BSinc24 source resampling (`s_sofiaResampler 2`), PVS/range loop phase-locking (`s_sofiaLoopPhaseLock 1`), automatic device hot-plug (`s_sofiaHotplug 1`, `ALC_SOFT_reopen_device`), and an off-thread ray-trace worker (`snd_sofia_worker`, `CM_RayTraceReadOnly`, thread-safe `cm_patch.c`).
-- **Small-Arms Ballistics (`code/sofia/game/g_sofia_ballistics*`):**
-  - Sub-stepped physical projectile simulation (`g_sofiaBallistics 1`, active when `g_realism 1`) with gravity drop, aerodynamic drag, surface-flag-aware material penetration, shallow-angle ricochet, and per-weapon falloff curves.
-- **Tactical AI, Stealth & Survival (`code/sofia/game/g_sofia_ai*`, `ai_sofia_*`, `g_sofia_stealth*`):**
-  - Utility-scored action selection, last-known-position (LKP) belief/memory, room-level portal/doorway squad planner, 1D AI Director pacing, squad morale (`STEADY` / `SHAKEN` / `BROKEN`), contextual squad callouts, and hardcore difficulty presets (`g_sofiaAiHardcore` `0`–`4`).
-  - Gradual stealth suspicion, lightgrid (`R_LightForPoint`) & crouch visibility scaling, BSP acoustic path hearing (`g_sofia_acoustic_path_math.h`), and Survival wave-spawning/last-enemy deadlock fixes (`ai_cast_survival.c`).
-- **World-Space Overlays (`g_sofia_overlay`, `cg_sofia_overlay`):**
-  - Secret, treasure (`GOLD`), navigation (`ENTRY`/`EXIT`), and objective waypoints (`cg_sofiaSecretOverlay`, `cg_sofiaTreasureOverlay`, `cg_sofiaNavOverlay`, `cg_sofiaObjectiveOverlay`) with distance, focus-only, offscreen dots, and optional LOS filtering.
-- **Realistic Blood FX (`code/sofia/cgame/cg_sofia_blood*`):**
-  - Weapon-tier blood splatter system (`cg_sofiaBlood 1`, `cg_sofiaBloodScale 1.0`, `cg_sofiaBloodFootprints 1`, `cg_sofiaBloodLens 1`, `cg_sofiaBloodLensTime 1.8`, respects `com_blood` and native zombie/metal effects) coupled with RealRTCW's `CG_Bleed` that probabilistically mixes the 5 categorized `512x512` RGBA sprite pools (`primary`, `streak`, `cluster`, `soak`, `puff`), procedural weathered WWII boot-sole decals (`boot_left`/`boot_right`), and `lens_01..08` non-circular peripheral droplet flecks in `zzzz_sofia_blood.pk3` with stock `bloodDotShaders[0..4]`, `bloodCloudShader`, and `smokePuffShader` (~70/30 decals, ~75/25 mist). Features anti-repeat decal rotation, clamped horizontal exit direction, distance-attenuated wall transfer, surface-aware snow/grass/gravel/carpet soak, entry cloth/dust micro-puffs, high-drag exit mist & falling droplets, delayed floor drips, slow-expanding stair/ledge-safe corpse blood pools (`24`-slot ring buffer), restrained 4–6 step fading blood footprints when walking through fresh corpse pools (with immediate water wash-off), burst throttling, and restrained point-blank peripheral lens flecks (suppressed while zoomed/scoped).
-- **Off-Thread Discord Rich Presence (`cl_sofia_discord`):**
-  - Zero-stall background IPC (`cl_sofiaDiscordRPC 1`) reporting map name, Survival wave, HP%, active weapon, secrets, and gold.
-- **Historical WWII Weapon Names on HUD (`cg_main.c`):**
-  - Maps weapon item print names (`cgs.itemPrintNames`) to full historical WWII designations (e.g. `Karabiner 98k (Kar98k)`, `Sturmgewehr 44 (StG 44)`, `Colt M1911A1`, `Flammenwerfer 41`) on the in-game HUD and weapon wheel.
-- **Engine, Modpack QoL & Profiler (`files.c`, `cvar.c`, `common.c`, `code/sofia/qcommon/`):**
-  - FNV-1a-verified `pk3cache.dat` (`fs_pk3Cache 1`) and raised file, hash, and CVar table limits for large Workshop/modpack loads (15,000+ files).
-  - Async disk I/O worker (`sys_sofia_asyncio`).
-  - Auto-sized `com_hunkMegs` (`Com_AutoHunkMegs`, `0` = auto-size up to 2048 MB from system RAM) using `size_t` `s_hunkTotal`.
-  - Auto-generated `sofia_cvars.cfg` (`Cvar_WriteSofiaVariables` / `Cvar_RegisterSofiaDefaults`) with inline descriptions for every live Sofia CVar (zero dead CVars), plus shared user configs (`realrtcw_binds.cfg`, `realrtcw_cvars.cfg`, `sofia_cvars.cfg`) across `fs_game` mods so switching mods keeps Vulkan and all settings intact.
-  - Microsecond-accurate frame pacing (`com_microFramePacing 1`) via `Sys_Microseconds()` for exact 144/165/240 Hz `com_maxfps` caps without integer-millisecond drift.
-  - Raw SDL3 mouse input (`sdl_input.c`): disables OS pointer scaling (`SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE=0`), preserves sub-pixel fractional deltas across frames, and coalesces high-polling-rate motion events into one `SE_MOUSE` event per frame.
-  - Main menu and mod savegame loading fixes (`SV_LoadGame_f` supporting `g_gametype 0` and `lastcheckpoint` from the main menu).
-  - Default-on `sofia_profiler` (`sofia_perf.log`, `sofia_prof`, `sofia_stalls`, Vulkan GPU timestamps, `scr_update`/`render_endframe` zones in `cl_scrn.c`, Perfetto trace export via `sofia_prof_dump`).
-- **Native Linux Steamshim Launcher (`code/steamshim/launcher/steamshim_parent_linux.c`):**
-  - Native Linux Steam Achievements, Stats, Workshop, and Steam Rich Presence via `./launcher # %command%`.
 
 ---
 

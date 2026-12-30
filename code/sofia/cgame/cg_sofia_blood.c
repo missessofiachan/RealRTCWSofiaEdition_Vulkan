@@ -549,6 +549,20 @@ qboolean CG_SofiaBlood_SpawnImpact( const vec3_t pos, const vec3_t rawExitDir, i
 	return qtrue;
 }
 
+static void CG_SofiaBlood_GetCorpseAnchor( int entNum, vec3_t outPos ) {
+	centity_t *cent = &cg_entities[entNum];
+	VectorCopy( cent->lerpOrigin, outPos );
+	if ( cent->pe.torsoRefEnt.hModel ) {
+		if ( CG_GetOriginForTag( cent, &cent->pe.torsoRefEnt, "tag_torso", 0, outPos, NULL ) < 0 ) {
+			vec3_t d;
+			VectorSubtract( cent->pe.torsoRefEnt.origin, cent->lerpOrigin, d );
+			if ( VectorLengthSquared( d ) > 1.0f && VectorLengthSquared( d ) < ( 96.0f * 96.0f ) ) {
+				VectorCopy( cent->pe.torsoRefEnt.origin, outPos );
+			}
+		}
+	}
+}
+
 void CG_SofiaBlood_AddMist( void ) {
 	int i;
 	polyVert_t verts[4];
@@ -594,7 +608,7 @@ void CG_SofiaBlood_AddMist( void ) {
 					if ( !s_corpseCandidates[p].active ) {
 						s_corpseCandidates[p].active = 1;
 						s_corpseCandidates[p].entNum = entNum;
-						VectorCopy( cg_entities[entNum].lerpOrigin, s_corpseCandidates[p].lastOrigin );
+						CG_SofiaBlood_GetCorpseAnchor( entNum, s_corpseCandidates[p].lastOrigin );
 						s_corpseCandidates[p].settleStartMs = cg.time;
 						s_corpseCandidates[p].tier = s_lastWoundTier;
 						break;
@@ -609,7 +623,7 @@ void CG_SofiaBlood_AddMist( void ) {
 			if ( !cand->active ) {
 				continue;
 			}
-			VectorCopy( cg_entities[cand->entNum].lerpOrigin, curOrg );
+			CG_SofiaBlood_GetCorpseAnchor( cand->entNum, curOrg );
 			VectorSubtract( curOrg, cand->lastOrigin, delta );
 			if ( VectorLength( delta ) > 2.0f ) {
 				VectorCopy( curOrg, cand->lastOrigin );
