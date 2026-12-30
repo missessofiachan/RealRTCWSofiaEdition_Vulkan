@@ -65,10 +65,22 @@ typedef struct {
 	int variant;
 } sofiaLensFleck_t;
 
+typedef struct {
+	int active;
+	int spawnTimeMs;
+	vec3_t origin;
+	vec3_t normal;
+	float yawDeg;
+	float halfSize;
+	float alpha;
+	int isRight;
+} sofiaFootprint_t;
+
 static vmCvar_t cg_sofiaBlood;
 static vmCvar_t cg_sofiaBloodScale;
 static vmCvar_t cg_sofiaBloodLens;
 static vmCvar_t cg_sofiaBloodLensTime;
+static vmCvar_t cg_sofiaBloodFootprints;
 static qboolean s_cvarsInit = qfalse;
 static sofiaBloodMist_t s_sofiaBloodMist[MAX_SOFIA_BLOOD_MIST];
 static int s_sofiaBloodMistHead = 0;
@@ -79,6 +91,15 @@ static sofia_blood_burst_throttle_t s_sofiaBurstThrottle;
 static sofiaCorpseCandidate_t s_corpseCandidates[MAX_SOFIA_CORPSE_CANDIDATES];
 static sofiaCorpsePool_t s_corpsePools[SOFIA_BLOOD_MAX_CORPSE_POOLS];
 static int s_corpsePoolHead = 0;
+static sofiaFootprint_t s_footprints[SOFIA_BLOOD_MAX_FOOTPRINTS];
+static int s_footprintHead = 0;
+static int s_bootStepsRemaining = 0;
+static int s_bootIsRight = 0;
+static vec3_t s_bootLastPos = { 0.0f, 0.0f, 0.0f };
+static float s_bootStrideAccum = 0.0f;
+static int s_bootInPool = 0;
+static int s_bootHasLastPos = 0;
+static qhandle_t s_sofiaBootShaders[2];
 static sofia_blood_tier_t s_lastWoundTier = SOFIA_BLOOD_TIER_DEFAULT;
 static uint32_t s_sofiaRngState = 0x5A17C3B1u;
 static qhandle_t s_sofiaBloodPools[SOFIA_BLOOD_POOL_COUNT][SOFIA_BLOOD_POOL_VARIANTS];
@@ -116,14 +137,16 @@ static void CG_SofiaBlood_EnsureCvars( void ) {
 	if ( !s_cvarsInit ) {
 		trap_Cvar_Register( &cg_sofiaBlood, "cg_sofiaBlood", "1", CVAR_ARCHIVE );
 		trap_Cvar_Register( &cg_sofiaBloodScale, "cg_sofiaBloodScale", "1.0", CVAR_ARCHIVE );
-		trap_Cvar_Register( &cg_sofiaBloodLens, "cg_sofiaBloodLens", "0", CVAR_ARCHIVE );
+		trap_Cvar_Register( &cg_sofiaBloodLens, "cg_sofiaBloodLens", "1", CVAR_ARCHIVE );
 		trap_Cvar_Register( &cg_sofiaBloodLensTime, "cg_sofiaBloodLensTime", "1.8", CVAR_ARCHIVE );
+		trap_Cvar_Register( &cg_sofiaBloodFootprints, "cg_sofiaBloodFootprints", "1", CVAR_ARCHIVE );
 		s_cvarsInit = qtrue;
 	}
 	trap_Cvar_Update( &cg_sofiaBlood );
 	trap_Cvar_Update( &cg_sofiaBloodScale );
 	trap_Cvar_Update( &cg_sofiaBloodLens );
 	trap_Cvar_Update( &cg_sofiaBloodLensTime );
+	trap_Cvar_Update( &cg_sofiaBloodFootprints );
 }
 
 static sofia_blood_tier_t CG_SofiaBlood_ClassifyWeapon( int sourceEntityNum ) {
@@ -262,6 +285,8 @@ void CG_SofiaBlood_Init( void ) {
 			s_sofiaLensShaders[v] = trap_R_RegisterShader( sname );
 		}
 	}
+	s_sofiaBootShaders[0] = trap_R_RegisterShader( "sofia_blood_boot_l" );
+	s_sofiaBootShaders[1] = trap_R_RegisterShader( "sofia_blood_boot_r" );
 	s_lastLensVariant = -1;
 	s_lastLensTimeMs = -10000;
 	memset( s_sofiaBloodMist, 0, sizeof( s_sofiaBloodMist ) );
@@ -273,6 +298,13 @@ void CG_SofiaBlood_Init( void ) {
 	memset( s_corpseCandidates, 0, sizeof( s_corpseCandidates ) );
 	memset( s_corpsePools, 0, sizeof( s_corpsePools ) );
 	s_corpsePoolHead = 0;
+	memset( s_footprints, 0, sizeof( s_footprints ) );
+	s_footprintHead = 0;
+	s_bootStepsRemaining = 0;
+	s_bootIsRight = 0;
+	s_bootStrideAccum = 0.0f;
+	s_bootInPool = 0;
+	s_bootHasLastPos = 0;
 	s_lastWoundTier = SOFIA_BLOOD_TIER_DEFAULT;
 }
 
@@ -503,7 +535,7 @@ qboolean CG_SofiaBlood_SpawnImpact( const vec3_t pos, const vec3_t rawExitDir, i
 					f->startTime = cg.time;
 					f->duration = baseMs + (int)( CG_SofiaBlood_NextRandU32( &s_sofiaRngState ) % 400 );
 					CG_SofiaBlood_GeneratePeripheralFleckPos( &s_sofiaRngState, &f->normX, &f->normY );
-					f->sizePx = CG_SofiaBlood_RandRange( &s_sofiaRngState, 180.0f, 260.0f ) * scale;
+					f->sizePx = CG_SofiaBlood_RandRange( &s_sofiaRngState, 0.26f, 0.40f ) * scale;
 					f->maxAlpha = CG_SofiaBlood_ClampLensAlpha( scale );
 					s_lastLensVariant = CG_SofiaBlood_PickShaderVariant(
 						SOFIA_BLOOD_LENS_VARIANTS, s_lastLensVariant, &s_sofiaRngState
@@ -724,6 +756,192 @@ void CG_SofiaBlood_AddMist( void ) {
 		}
 	}
 
+	/* Restrained blood footprints from fresh corpse pools only */
+	if ( cg_sofiaBloodFootprints.integer && cg.snap ) {
+		const playerState_t *ps = &cg.snap->ps;
+		vec3_t feetPos;
+		int onGround = ( ps->groundEntityNum != ENTITYNUM_NONE );
+		int inWater = ( CG_PointContents( ps->origin, -1 ) & MASK_WATER ) ? 1 : 0;
+		int skipBoot = ( ps->stats[STAT_HEALTH] <= 0 ) || ( ps->eFlags & EF_MG42_ACTIVE );
+		float bloodScale = cg_sofiaBloodScale.value;
+
+		VectorCopy( ps->origin, feetPos );
+		feetPos[2] -= 24.0f;
+
+		if ( inWater || skipBoot ) {
+			s_bootStepsRemaining = 0;
+			s_bootInPool = 0;
+			s_bootHasLastPos = 0;
+		} else {
+			int inFreshPool = 0;
+			int p;
+			for ( p = 0; p < SOFIA_BLOOD_MAX_CORPSE_POOLS; p++ ) {
+				const sofiaCorpsePool_t *pool = &s_corpsePools[p];
+				float ageSec;
+				sofia_blood_corpse_eval_t ev;
+				if ( !pool->active ) continue;
+				ageSec = (float)( cg.time - pool->spawnTimeMs ) * 0.001f;
+				ev = SofiaBlood_EvalCorpsePool(
+					ageSec, pool->startDelaySec, pool->growDurationSec,
+					pool->startRadius, pool->maxRadius, pool->targetAlpha
+				);
+				if ( ev.active && SofiaBlood_CheckPoolStep(
+					feetPos, onGround, inWater, pool->origin, ev.radius, ageSec, 45.0f ) ) {
+					inFreshPool = 1;
+					break;
+				}
+			}
+
+			if ( inFreshPool ) {
+				s_bootStepsRemaining = 5 + (int)( CG_SofiaBlood_NextRandU32( &s_sofiaRngState ) & 1u );
+				s_bootInPool = 1;
+				s_bootStrideAccum = 14.0f;
+			} else {
+				s_bootInPool = 0;
+			}
+
+			if ( onGround && s_bootStepsRemaining > 0 && !s_bootInPool ) {
+				if ( s_bootHasLastPos ) {
+					float dx = feetPos[0] - s_bootLastPos[0];
+					float dy = feetPos[1] - s_bootLastPos[1];
+					s_bootStrideAccum += sqrtf( dx * dx + dy * dy );
+				}
+				VectorCopy( feetPos, s_bootLastPos );
+				s_bootHasLastPos = 1;
+
+				if ( s_bootStrideAccum >= 22.0f ) {
+					vec3_t bootPos, traceStart, traceEnd;
+					float velXY[2] = { ps->velocity[0], ps->velocity[1] };
+					float yawDeg = 0.0f, halfSize = 6.5f;
+					trace_t trC, trT, trH;
+					float yawRad, fwdX, fwdY;
+
+					s_bootStrideAccum = 0.0f;
+					SofiaBlood_ComputeBootPose(
+						feetPos, velXY, cg.refdefViewAngles[YAW],
+						s_bootIsRight, bloodScale, &s_sofiaRngState,
+						bootPos, &yawDeg, &halfSize
+					);
+
+					yawRad = yawDeg * ( 3.14159265f / 180.0f );
+					fwdX = cosf( yawRad );
+					fwdY = sinf( yawRad );
+
+					VectorSet( traceStart, bootPos[0], bootPos[1], bootPos[2] + 24.0f );
+					VectorSet( traceEnd,   bootPos[0], bootPos[1], bootPos[2] - 36.0f );
+					CG_Trace( &trC, traceStart, vec3_origin, vec3_origin, traceEnd, ps->clientNum, MASK_SOLID );
+
+					VectorSet( traceStart, bootPos[0] + fwdX * 5.5f, bootPos[1] + fwdY * 5.5f, bootPos[2] + 24.0f );
+					VectorSet( traceEnd,   bootPos[0] + fwdX * 5.5f, bootPos[1] + fwdY * 5.5f, bootPos[2] - 36.0f );
+					CG_Trace( &trT, traceStart, vec3_origin, vec3_origin, traceEnd, ps->clientNum, MASK_SOLID );
+
+					VectorSet( traceStart, bootPos[0] - fwdX * 5.5f, bootPos[1] - fwdY * 5.5f, bootPos[2] + 24.0f );
+					VectorSet( traceEnd,   bootPos[0] - fwdX * 5.5f, bootPos[1] - fwdY * 5.5f, bootPos[2] - 36.0f );
+					CG_Trace( &trH, traceStart, vec3_origin, vec3_origin, traceEnd, ps->clientNum, MASK_SOLID );
+
+					if ( SofiaBlood_ValidateBootSurface(
+						trC.fraction < 1.0f, trC.surfaceFlags, trC.plane.normal, trC.endpos,
+						trT.fraction < 1.0f, trT.plane.normal[2], trT.endpos[2],
+						trH.fraction < 1.0f, trH.plane.normal[2], trH.endpos[2] ) ) {
+						int isSoft = ( trC.surfaceFlags & ( SURF_SNOW | SURF_GRASS | SURF_GRAVEL | SURF_CARPET ) ) ? 1 : 0;
+						int nextSteps = 0;
+						float alpha = SofiaBlood_EvalFootprintStep( s_bootStepsRemaining, isSoft, bloodScale, &nextSteps );
+						s_bootStepsRemaining = nextSteps;
+
+						if ( alpha > 0.01f ) {
+							sofiaFootprint_t *fp = &s_footprints[s_footprintHead % SOFIA_BLOOD_MAX_FOOTPRINTS];
+							s_footprintHead = ( s_footprintHead + 1 ) % SOFIA_BLOOD_MAX_FOOTPRINTS;
+							fp->active = 1;
+							fp->spawnTimeMs = cg.time;
+							VectorCopy( trC.endpos, fp->origin );
+							VectorCopy( trC.plane.normal, fp->normal );
+							fp->yawDeg = yawDeg;
+							fp->halfSize = halfSize;
+							fp->alpha = alpha;
+							fp->isRight = s_bootIsRight;
+						}
+					}
+					s_bootIsRight = !s_bootIsRight;
+				}
+			} else {
+				VectorCopy( ps->origin, s_bootLastPos );
+				s_bootHasLastPos = 1;
+			}
+		}
+
+		/* Render active footprints */
+		{
+			float lifeMs = ( cg_bloodTime.value > 0.0f ) ? ( cg_bloodTime.value * 1000.0f ) : 0.0f;
+			int f;
+			for ( f = 0; f < SOFIA_BLOOD_MAX_FOOTPRINTS; f++ ) {
+				sofiaFootprint_t *fp = &s_footprints[f];
+				float ageMs, fade = 1.0f;
+				polyVert_t fVerts[4];
+				vec3_t center, fVec, rVec, fwd, right;
+				float yawRad;
+				byte aB;
+				qhandle_t sh;
+				int v;
+
+				if ( !fp->active ) continue;
+				ageMs = (float)( cg.time - fp->spawnTimeMs );
+				if ( ageMs < 0.0f ) continue;
+				if ( lifeMs > 0.0f ) {
+					if ( ageMs >= lifeMs ) {
+						fp->active = 0;
+						continue;
+					}
+					if ( ageMs > lifeMs - 2000.0f ) {
+						fade = ( lifeMs - ageMs ) / 2000.0f;
+						if ( fade < 0.0f ) fade = 0.0f;
+					}
+				}
+
+				sh = s_sofiaBootShaders[fp->isRight ? 1 : 0];
+				if ( !sh ) {
+					sh = cgs.media.bloodDotShaders[0];
+				}
+				if ( !sh ) continue;
+
+				yawRad = fp->yawDeg * ( 3.14159265f / 180.0f );
+				VectorSet( fwd, cosf( yawRad ), sinf( yawRad ), 0.0f );
+				CrossProduct( fwd, fp->normal, right );
+				VectorNormalize( right );
+				CrossProduct( fp->normal, right, fwd );
+				VectorNormalize( fwd );
+
+				VectorMA( fp->origin, 0.30f, fp->normal, center );
+				VectorScale( fwd, fp->halfSize, fVec );
+				VectorScale( right, fp->halfSize, rVec );
+
+				VectorSubtract( center, rVec, fVerts[0].xyz );
+				VectorAdd( fVerts[0].xyz, fVec, fVerts[0].xyz );
+				fVerts[0].st[0] = 0.0f; fVerts[0].st[1] = 0.0f;
+
+				VectorAdd( center, rVec, fVerts[1].xyz );
+				VectorAdd( fVerts[1].xyz, fVec, fVerts[1].xyz );
+				fVerts[1].st[0] = 1.0f; fVerts[1].st[1] = 0.0f;
+
+				VectorAdd( center, rVec, fVerts[2].xyz );
+				VectorSubtract( fVerts[2].xyz, fVec, fVerts[2].xyz );
+				fVerts[2].st[0] = 1.0f; fVerts[2].st[1] = 1.0f;
+
+				VectorSubtract( center, rVec, fVerts[3].xyz );
+				VectorSubtract( fVerts[3].xyz, fVec, fVerts[3].xyz );
+				fVerts[3].st[0] = 0.0f; fVerts[3].st[1] = 1.0f;
+
+				aB = (byte)( fp->alpha * fade * 255.0f );
+				for ( v = 0; v < 4; v++ ) {
+					fVerts[v].modulate[0] = 235;
+					fVerts[v].modulate[1] = 235;
+					fVerts[v].modulate[2] = 235;
+					fVerts[v].modulate[3] = aB;
+				}
+				trap_R_AddPolyToScene( sh, 4, fVerts );
+			}
+		}
+	}
+
 	/* Step delayed gravity drips onto floor / snow */
 	{
 		float dripPos[3], dripScale;
@@ -823,7 +1041,7 @@ void CG_SofiaBlood_AddMist( void ) {
 
 void CG_SofiaBlood_Draw2D( void ) {
 	int i;
-	float w, h, cx, cy, halfMin;
+	float w, h, cx, cy, halfW, halfH;
 
 	CG_SofiaBlood_EnsureCvars();
 	if ( !cg_blood.integer || !cg_sofiaBlood.integer || !cg_sofiaBloodLens.integer || !cg.snap ) {
@@ -837,12 +1055,13 @@ void CG_SofiaBlood_Draw2D( void ) {
 	h = (float)cgs.glconfig.vidHeight;
 	cx = w * 0.5f;
 	cy = h * 0.5f;
-	halfMin = ( w < h ? w : h ) * 0.5f;
+	halfW = w * 0.5f;
+	halfH = h * 0.5f;
 
 	for ( i = 0; i < MAX_SOFIA_LENS_FLECKS; i++ ) {
 		const sofiaLensFleck_t *f = &s_sofiaLensFlecks[i];
 		int elapsed;
-		float t, alpha;
+		float t, alpha, sz;
 		vec4_t col;
 		qhandle_t shader;
 
@@ -870,17 +1089,19 @@ void CG_SofiaBlood_Draw2D( void ) {
 			continue;
 		}
 
+		sz = f->sizePx * h;
 		col[0] = 1.0f;
 		col[1] = 1.0f;
 		col[2] = 1.0f;
 		col[3] = alpha;
 
 		trap_R_SetColor( col );
-		CG_DrawPic(
-			cx + f->normX * halfMin - f->sizePx * 0.5f,
-			cy + f->normY * halfMin - f->sizePx * 0.5f,
-			f->sizePx,
-			f->sizePx,
+		trap_R_DrawStretchPic(
+			cx + f->normX * halfW - sz * 0.5f,
+			cy + f->normY * halfH - sz * 0.5f,
+			sz,
+			sz,
+			0.0f, 0.0f, 1.0f, 1.0f,
 			shader
 		);
 	}

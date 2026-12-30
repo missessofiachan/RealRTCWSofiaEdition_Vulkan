@@ -41,8 +41,9 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "World-Space Overlay, HUD & Visual Smoothing", "g_sofiaOverlayTrackBosses", "1",   "0/1: Track bosses on overlay" },
 	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBlood",           "1",   "0/1: Bodycam weapon-tier blood splatters, high-drag mist, drips & CQB lens flecks" },
 	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodScale",      "1.0", "0.25-3.0: Blood splatter decal and mist size multiplier" },
-	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodLens",       "0",   "0/1: Restrained CQB peripheral camera-lens blood flecks (TODO/WIP, default off)" },
+	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodLens",       "1",   "0/1: Restrained CQB peripheral camera-lens blood flecks" },
 	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodLensTime",   "1.8", "0.4-6.0: Camera-lens blood fleck fade duration in seconds" },
+	{ "World-Space Overlay, HUD & Visual Smoothing", "cg_sofiaBloodFootprints", "1",   "0/1: Restrained WWII blood footprints when stepping in fresh corpse blood pools" },
 
 	// Discord & Engine QoL
 	{ "Discord & Engine QoL", "cl_sofiaDiscordRPC",      "1",   "0/1: Background Discord Rich Presence client" },
