@@ -37,6 +37,17 @@
 #define SOFIA_BLOOD_SPRAY_TIGHT 0
 #define SOFIA_BLOOD_SPRAY_EXIT_JET 1
 #define SOFIA_BLOOD_SPRAY_WIDE_BURST 2
+#define SOFIA_BLOOD_POOL_VARIANTS 4
+#define SOFIA_BLOOD_LENS_VARIANTS 8
+
+typedef enum {
+	SOFIA_BLOOD_POOL_PRIMARY = 0,
+	SOFIA_BLOOD_POOL_STREAK,
+	SOFIA_BLOOD_POOL_CLUSTER,
+	SOFIA_BLOOD_POOL_SOAK,
+	SOFIA_BLOOD_POOL_PUFF,
+	SOFIA_BLOOD_POOL_COUNT
+} sofia_blood_pool_t;
 
 typedef enum {
 	SOFIA_BLOOD_TIER_DEFAULT = 0,
@@ -165,6 +176,20 @@ static inline int CG_SofiaBlood_PickShaderVariant( int numVariants, int lastVari
 		idx = ( idx + 1 + (int)( CG_SofiaBlood_NextRandU32( rngState ) % (uint32_t)( numVariants - 1 ) ) ) % numVariants;
 	}
 	return idx;
+}
+
+static inline sofia_blood_pool_t CG_SofiaBlood_SelectWallPool(
+	sofia_blood_tier_t tier,
+	float traceFraction,
+	int isSatellite ) {
+	if ( tier == SOFIA_BLOOD_TIER_SHOTGUN || traceFraction >= 0.65f ) {
+		return SOFIA_BLOOD_POOL_CLUSTER;
+	}
+	if ( tier == SOFIA_BLOOD_TIER_HEAVY || tier == SOFIA_BLOOD_TIER_ORDNANCE ||
+		 traceFraction >= 0.35f || isSatellite ) {
+		return SOFIA_BLOOD_POOL_STREAK;
+	}
+	return SOFIA_BLOOD_POOL_PRIMARY;
 }
 
 static inline sofia_blood_weapon_profile_t CG_SofiaBlood_ProfileForTier( sofia_blood_tier_t tier ) {
@@ -471,7 +496,7 @@ static inline int CG_SofiaBlood_ShouldTriggerLensFleck(
 	float forwardDot,
 	int isZoomed,
 	sofia_blood_tier_t tier ) {
-	if ( isZoomed || distToCam <= 1.0f || distToCam >= 84.0f || forwardDot <= 0.35f ) {
+	if ( isZoomed || distToCam <= 1.0f || distToCam >= 160.0f || forwardDot <= 0.35f ) {
 		return 0;
 	}
 	if ( tier == SOFIA_BLOOD_TIER_HEAVY ||
@@ -480,6 +505,13 @@ static inline int CG_SofiaBlood_ShouldTriggerLensFleck(
 		return 1;
 	}
 	return ( distToCam < 56.0f ) ? 1 : 0;
+}
+
+static inline float CG_SofiaBlood_ClampLensAlpha( float scale ) {
+	float a = 0.55f * CG_SofiaBlood_ClampScale( scale );
+	if ( a < 0.32f ) return 0.32f;
+	if ( a > 0.72f ) return 0.72f;
+	return a;
 }
 
 static inline void CG_SofiaBlood_GeneratePeripheralFleckPos(
