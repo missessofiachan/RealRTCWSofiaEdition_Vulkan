@@ -97,6 +97,24 @@ Sys_DefaultHomePath
 */
 char *Sys_DefaultHomePath( void )
 {
+#if defined(SOFIA_WINDOWS_PORTABLE)
+	if (!*homePath) {
+		DWORD length = GetModuleFileNameA(NULL, homePath, sizeof(homePath));
+		char *separator;
+		if (!length || length >= sizeof(homePath)) {
+			Com_Error(ERR_FATAL, "Unable to determine portable executable path");
+		}
+		separator = strrchr(homePath, '\\');
+		if (!separator) {
+			Com_Error(ERR_FATAL, "Invalid portable executable path");
+		}
+		if (separator == homePath + 2 && homePath[1] == ':')
+			separator[1] = '\0';
+		else
+			*separator = '\0';
+	}
+	return homePath;
+#else
 	TCHAR szPath[MAX_PATH];
 	HMODULE shfolder = LoadLibrary("shfolder.dll");
 
@@ -138,6 +156,7 @@ char *Sys_DefaultHomePath( void )
 
 	FreeLibrary(shfolder);
 	return homePath;
+#endif
 }
 
 #ifdef STEAM
