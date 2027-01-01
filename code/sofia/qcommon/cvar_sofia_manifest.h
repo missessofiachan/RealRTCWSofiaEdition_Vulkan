@@ -68,6 +68,8 @@ static const sofiaCvarEntry_t s_sofiaCvars[] = {
 	{ "Sound & OpenAL EFX Acoustics", "s_sofiaSourceRadius",      "1",    "0/1: Volumetric sound source radius" },
 	{ "Sound & OpenAL EFX Acoustics", "s_sofiaLimiter",           "1",    "0/1: Output peak limiter" },
 	{ "Sound & OpenAL EFX Acoustics", "s_sofiaBlastDuck",         "1",    "0/1: Duck ambient loops on explosions & voice callouts" },
+	{ "Sound & OpenAL EFX Acoustics", "s_sofiaTinnitus",          "0",    "0/1: Optional decaying high-frequency attenuation after nearby explosions" },
+	{ "Sound & OpenAL EFX Acoustics", "s_sofiaVoiceClarity",      "0",    "0/1: 1.2x dialogue gain boost during 4s combat window after gunfire/explosions" },
 	{ "Sound & OpenAL EFX Acoustics", "s_sofiaLoopPhaseLock",     "1",    "0/1: Phase-lock OpenAL ambient loops across PVS/range exits (ET:Legacy fix)" },
 	{ "Sound & OpenAL EFX Acoustics", "s_sofiaResampler",         "2",    "0-4: OpenAL Soft source resampler (0=default, 1=Linear, 2=Cubic, 3=BSinc12, 4=BSinc24; live)" },
 	{ "Sound & OpenAL EFX Acoustics", "s_sofiaHotplug",           "1",    "0/1: Auto-reopen OpenAL Soft device on disconnect/output switch (ALC_SOFT_reopen_device)" },

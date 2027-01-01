@@ -52,6 +52,8 @@ cvar_t *s_alTalkAnims;
 cvar_t *s_sofiaLoopPhaseLock;
 cvar_t *s_sofiaResampler;
 cvar_t *s_sofiaHotplug;
+cvar_t *s_sofiaTinnitus;
+cvar_t *s_sofiaVoiceClarity;
 
 #ifndef AL_NUM_RESAMPLERS_SOFT
 #define AL_NUM_RESAMPLERS_SOFT    0x1210
@@ -3637,6 +3639,8 @@ qboolean S_AL_Init( soundInterface_t *si )
   s_sofiaLoopPhaseLock = Cvar_Get("s_sofiaLoopPhaseLock", "1", CVAR_ARCHIVE);
   s_sofiaResampler     = Cvar_Get("s_sofiaResampler", "2", CVAR_ARCHIVE);
   s_sofiaHotplug       = Cvar_Get("s_sofiaHotplug", "1", CVAR_ARCHIVE);
+  s_sofiaTinnitus      = Cvar_Get("s_sofiaTinnitus", "0", CVAR_ARCHIVE);
+  s_sofiaVoiceClarity  = Cvar_Get("s_sofiaVoiceClarity", "0", CVAR_ARCHIVE);
   S_SofiaOcc_RegisterCvars();
   S_SofiaRev_RegisterCvars();
 

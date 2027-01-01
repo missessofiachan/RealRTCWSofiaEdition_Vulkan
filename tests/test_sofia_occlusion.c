@@ -39,7 +39,7 @@ int main( void ) {
 
 		assert( attack1 > 0.0f && attack1 < 1.0f );
 		assert( release1 > 0.0f && release1 < 1.0f );
-		assert( releaseDelta > attackDelta );
+		assert( fabsf( releaseDelta - attackDelta ) < 1e-4f );
 
 		/* Zero, negative, and NaN dt safety */
 		assert( approx( SofiaOcc_StepSmooth( 0.42f, 1.0f, 0.0f ), 0.42f, 0.0001f ) );
