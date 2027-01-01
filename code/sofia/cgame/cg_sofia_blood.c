@@ -142,13 +142,17 @@ void CG_SofiaBlood_BuildConeDir( const vec3_t baseDir, float coneDeg, float azim
 	VectorNormalize( outDir );
 }
 
-void CG_SofiaBlood_Init( void ) {
+static qboolean s_shadersRegistered = qfalse;
+
+static void CG_SofiaBlood_RegisterShaders( void ) {
 	static const char *s_poolNames[SOFIA_BLOOD_POOL_COUNT] = {
 		"primary", "streak", "cluster", "soak", "puff"
 	};
 	int pool, v;
 
-	CG_SofiaBlood_EnsureCvars();
+	if ( s_shadersRegistered ) {
+		return;
+	}
 	for ( pool = 0; pool < SOFIA_BLOOD_POOL_COUNT; pool++ ) {
 		for ( v = 0; v < SOFIA_BLOOD_POOL_VARIANTS; v++ ) {
 			g_sofiaBloodPools[pool][v] = trap_R_RegisterShader(
@@ -166,6 +170,28 @@ void CG_SofiaBlood_Init( void ) {
 	}
 	g_sofiaBootShaders[0] = trap_R_RegisterShader( "sofia_blood_boot_l" );
 	g_sofiaBootShaders[1] = trap_R_RegisterShader( "sofia_blood_boot_r" );
+	s_shadersRegistered = qtrue;
+}
+
+void CG_SofiaBlood_Init( void ) {
+	int pool, v;
+
+	CG_SofiaBlood_EnsureCvars();
+	for ( pool = 0; pool < SOFIA_BLOOD_POOL_COUNT; pool++ ) {
+		for ( v = 0; v < SOFIA_BLOOD_POOL_VARIANTS; v++ ) {
+			g_sofiaBloodPools[pool][v] = 0;
+		}
+		g_sofiaLastPoolVariant[pool] = -1;
+	}
+	for ( v = 0; v < SOFIA_BLOOD_LENS_VARIANTS; v++ ) {
+		g_sofiaLensShaders[v] = 0;
+	}
+	g_sofiaBootShaders[0] = 0;
+	g_sofiaBootShaders[1] = 0;
+	s_shadersRegistered = qfalse;
+	if ( g_cg_sofiaBlood.integer ) {
+		CG_SofiaBlood_RegisterShaders();
+	}
 	CG_SofiaBloodParticles_Reset();
 	CG_SofiaBloodDecals_Reset();
 	CG_SofiaBloodPools_Reset();
@@ -186,6 +212,9 @@ qboolean CG_SofiaBlood_SpawnImpact( const vec3_t pos, const vec3_t rawExitDir, i
 	CG_SofiaBlood_EnsureCvars();
 	if ( !cg_blood.integer || !g_cg_sofiaBlood.integer ) {
 		return qfalse;
+	}
+	if ( !s_shadersRegistered ) {
+		CG_SofiaBlood_RegisterShaders();
 	}
 	if ( !cgs.media.bloodDotShaders[0] && !g_sofiaBloodPools[SOFIA_BLOOD_POOL_PRIMARY][0] ) {
 		return qfalse;
@@ -226,6 +255,9 @@ void CG_SofiaBlood_AddMist( void ) {
 	CG_SofiaBlood_EnsureCvars();
 	if ( !cg_blood.integer || !g_cg_sofiaBlood.integer ) {
 		return;
+	}
+	if ( !s_shadersRegistered ) {
+		CG_SofiaBlood_RegisterShaders();
 	}
 
 	CG_SofiaBloodPools_UpdateAndRender();

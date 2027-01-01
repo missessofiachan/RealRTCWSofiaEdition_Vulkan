@@ -272,9 +272,12 @@ static qboolean CG_RainParticleGenerate(cg_atmosphericParticle_t *particle, vec3
   	testpoint[2] = cg.refdef.vieworg[2];
   	testend[2] = testpoint[2] + MAX_ATMOSPHERIC_HEIGHT;
 
-  	while( 1 )
+  	if ( !isfinite( testpoint[0] ) || !isfinite( testpoint[1] ) || !isfinite( testpoint[2] ) )
+  	  	return( qfalse );
+
+  	for ( int maxSteps = 512; maxSteps > 0; maxSteps-- )
   	{
-  	  	if( testpoint[2] >= MAX_ATMOSPHERIC_HEIGHT )
+  	  	if( !( testpoint[2] < MAX_ATMOSPHERIC_HEIGHT ) )
   	  	  	return( qfalse );
   	  	if( testend[2] >= MAX_ATMOSPHERIC_HEIGHT )
   	  	  	testend[2] = MAX_ATMOSPHERIC_HEIGHT - 1;
@@ -423,9 +426,12 @@ static qboolean CG_SnowParticleGenerate( cg_atmosphericParticle_t *particle, vec
   	testpoint[2] = cg.refdef.vieworg[2];
   	testend[2] = testpoint[2] + MAX_ATMOSPHERIC_HEIGHT;
 
-  	while( 1 )
+  	if ( !isfinite( testpoint[0] ) || !isfinite( testpoint[1] ) || !isfinite( testpoint[2] ) )
+  	  	return( qfalse );
+
+  	for ( int maxSteps = 512; maxSteps > 0; maxSteps-- )
   	{
-  	  	if( testpoint[2] >= MAX_ATMOSPHERIC_HEIGHT )
+  	  	if( !( testpoint[2] < MAX_ATMOSPHERIC_HEIGHT ) )
   	  	  	return( qfalse );
   	  	if( testend[2] >= MAX_ATMOSPHERIC_HEIGHT )
   	  	  	testend[2] = MAX_ATMOSPHERIC_HEIGHT - 1;
@@ -847,9 +853,13 @@ void CG_AddAtmosphericEffects()
 		testpoint[2] = cg.refdef.vieworg[2];
 		testend[2] = testpoint[2] + MAX_ATMOSPHERIC_HEIGHT;
 
-		while (1)
+		if ( !isfinite( testpoint[0] ) || !isfinite( testpoint[1] ) || !isfinite( testpoint[2] ) )
+			goto noSky;
+
+		int maxSteps = 512;
+		while ( maxSteps-- > 0 )
 		{
-			if (testpoint[2] >= MAX_ATMOSPHERIC_HEIGHT)
+			if ( !( testpoint[2] < MAX_ATMOSPHERIC_HEIGHT ) )
 				goto noSky;
 			if (testend[2] >= MAX_ATMOSPHERIC_HEIGHT)
 				testend[2] = MAX_ATMOSPHERIC_HEIGHT - 1;

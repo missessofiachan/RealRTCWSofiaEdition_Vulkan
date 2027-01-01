@@ -660,35 +660,36 @@ void Sys_ParseArgs( int argc, char **argv )
 Sys_SigHandler
 =================
 */
-void Sys_SigHandler( int signal )
+void Sys_SigHandler( int sig )
 {
 	static qboolean signalcaught = qfalse;
 
 	if( signalcaught )
 	{
 		fprintf( stderr, "DOUBLE SIGNAL FAULT: Received signal %d, exiting...\n",
-			signal );
+			sig );
 	}
 	else
 	{
 		signalcaught = qtrue;
 
 		// save a crash log before shutdown, in case CL_Shutdown/SV_Shutdown fault too
-		if( signal != SIGTERM && signal != SIGINT )
-			Sys_ErrorDialog( va( "Received signal %d", signal ) );
+		if( sig != SIGTERM && sig != SIGINT )
+			Sys_ErrorDialog( va( "Received signal %d", sig ) );
 
 		VM_Forced_Unload_Start();
 #ifndef DEDICATED
-		CL_Shutdown(va("Received signal %d", signal), qtrue, qtrue);
+		CL_Shutdown(va("Received signal %d", sig), qtrue, qtrue);
 #endif
-		SV_Shutdown(va("Received signal %d", signal) );
+		SV_Shutdown(va("Received signal %d", sig) );
 		VM_Forced_Unload_Done();
 	}
 
-	if( signal == SIGTERM || signal == SIGINT )
+	if( sig == SIGTERM || sig == SIGINT )
 		Sys_Exit( 1 );
-	else
-		Sys_Exit( 2 );
+
+	signal( sig, SIG_DFL );
+	raise( sig );
 }
 
 /*
