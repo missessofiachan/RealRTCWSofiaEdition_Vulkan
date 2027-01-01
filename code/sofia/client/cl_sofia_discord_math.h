@@ -192,6 +192,21 @@ static inline void SofiaDiscord_FormatWeaponName( const char *raw, char *out, si
 	SofiaDiscord_StrlcpyUtf8( out, raw, outsz );
 }
 
+static inline void SofiaDiscord_FormatWeaponHudName( const char *raw, char *out, size_t outsz ) {
+	size_t i;
+	SofiaDiscord_FormatWeaponName( raw, out, outsz );
+	if ( !out || outsz == 0 ) {
+		return;
+	}
+	/* The HUD font draws bytes, not UTF-8; "ae" is the German transliteration of ä. */
+	for ( i = 0; out[i] && out[i + 1]; i++ ) {
+		if ( (unsigned char)out[i] == 0xc3u && (unsigned char)out[i + 1] == 0xa4u ) {
+			out[i] = 'a';
+			out[++i] = 'e';
+		}
+	}
+}
+
 static inline int SofiaDiscord_NextPipeField( const char **cursor, char *out, size_t outsz ) {
 	const char *p;
 	const char *sep;

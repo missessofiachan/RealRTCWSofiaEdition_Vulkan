@@ -145,11 +145,11 @@ static const sofiaWeaponName_t g_sofiaWeaponNames[] = {
 	{ "revolver", "Smith & Wesson M1917" },
 
 	/* Submachine Guns */
-	{ "MP34", "Steyr-Solothurn MP 34" },
+	{ "MP34", "Steyr-Solothurn Maschinenpistole 34 (MP 34)" },
 	{ "MP40", "Maschinenpistole 40 (MP 40)" },
-	{ "Thompson", "M1A1 Thompson" },
+	{ "Thompson", "Thompson M1A1 Submachine Gun" },
 	{ "Sten", "Sten Mk II (Suppressed)" },
-	{ "ppsh", "PPSh-41" },
+	{ "ppsh", "Pistolet-Pulemyot Shpagina (PPSh-41)" },
 
 	/* Rifles & Carbines */
 	{ "Mauser Rifle", "Karabiner 98k (Kar98k)" },
@@ -167,7 +167,7 @@ static const sofiaWeaponName_t g_sofiaWeaponNames[] = {
 
 	/* Assault & Automatic Rifles */
 	{ "FG42 Paratroop Rifle", "Fallschirmjägergewehr 42 (FG 42)" },
-	{ "FG42 Scope", "Fallschirmjägergewehr 42 (Scoped)" },
+	{ "FG42 Scope", "Fallschirmjägergewehr 42 (FG 42, Scoped)" },
 	{ "MP44", "Sturmgewehr 44 (StG 44)" },
 	{ "BAR", "Browning Automatic Rifle (M1918A2)" },
 

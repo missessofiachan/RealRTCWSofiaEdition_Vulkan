@@ -138,10 +138,10 @@ void CG_SofiaBloodParticles_SpawnImpact(
 
 		CG_SofiaBlood_PushParticle(
 			mistOrigin, mistDir, speed, 6.8f, 65.0f, dur,
-			CG_SofiaBlood_RandRange( &g_sofiaRngState, 6.0f, 9.0f ) * plan->mistRadiusScale,
-			CG_SofiaBlood_RandRange( &g_sofiaRngState, 18.0f, 30.0f ) * plan->mistRadiusScale,
-			CG_SofiaBlood_RandRange( &g_sofiaRngState, 0.65f, 0.85f ) * plan->mistAlphaScale,
-			22, 4, 4, SOFIA_PARTICLE_MIST, mistSh
+			CG_SofiaBlood_RandRange( &g_sofiaRngState, 2.5f, 4.0f ) * plan->mistRadiusScale,
+			CG_SofiaBlood_RandRange( &g_sofiaRngState, 7.0f, 11.0f ) * plan->mistRadiusScale,
+			CG_SofiaBlood_RandRange( &g_sofiaRngState, 0.28f, 0.42f ) * plan->mistAlphaScale,
+			140, 18, 18, SOFIA_PARTICLE_MIST, mistSh
 		);
 	}
 
@@ -162,7 +162,7 @@ void CG_SofiaBloodParticles_SpawnImpact(
 			2.2f, 260.0f,
 			240 + (int)( CG_SofiaBlood_NextRandU32( &g_sofiaRngState ) % 140 ),
 			2.6f * scale, 4.2f * scale, 0.82f,
-			20, 4, 4, SOFIA_PARTICLE_DROPLET, dropSh
+			120, 14, 14, SOFIA_PARTICLE_DROPLET, dropSh
 		);
 	}
 }
