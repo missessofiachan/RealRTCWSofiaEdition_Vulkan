@@ -34,8 +34,9 @@ This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/
   - Zero-stall background IPC (`cl_sofiaDiscordRPC 1`) reporting map name, Survival wave, HP%, active weapon, secrets, and gold.
 - **Historical WWII Weapon Names on HUD (`cg_main.c`):**
   - Maps weapon item print names (`cgs.itemPrintNames`) to full historical WWII designations (e.g. `Karabiner 98k (Kar98k)`, `Sturmgewehr 44 (StG 44)`, `Colt M1911A1`, `Flammenwerfer 41`) on the in-game HUD and weapon wheel.
+  - Discord uses the same names; the byte-based HUD font displays `ä` as the standard ASCII transliteration `ae`.
 - **Engine, Modpack QoL & Profiler (`files.c`, `cvar.c`, `common.c`, `code/sofia/qcommon/`):**
-  - FNV-1a-verified `pk3cache.dat` (`fs_pk3Cache 1`) and raised file, hash, and CVar table limits for large Workshop/modpack loads (15,000+ files).
+  - FNV-1a-verified `pk3cache.dat` (`fs_pk3Cache 1`, not available on Windows) and raised file, hash, and CVar table limits for large Workshop/modpack loads (15,000+ files).
   - Async disk I/O worker (`sys_sofia_asyncio`).
   - Auto-sized `com_hunkMegs` (`Com_AutoHunkMegs`, `0` = auto-size up to 2048 MB from system RAM) using `size_t` `s_hunkTotal`.
   - Auto-generated `sofia_cvars.cfg` (`Cvar_WriteSofiaVariables` / `Cvar_RegisterSofiaDefaults`) with inline descriptions for every live Sofia CVar (zero dead CVars), plus shared user configs (`realrtcw_binds.cfg`, `realrtcw_cvars.cfg`, `sofia_cvars.cfg`) across `fs_game` mods so switching mods keeps Vulkan and all settings intact.
@@ -45,6 +46,16 @@ This fork builds on `upstream/main` with the **ET:Legacy Vulkan renderer (`code/
   - Default-on `sofia_profiler` (`sofia_perf.log`, `sofia_prof`, `sofia_stalls`, Vulkan GPU timestamps, `scr_update`/`render_endframe` zones in `cl_scrn.c`, Perfetto trace export via `sofia_prof_dump`).
 - **Native Linux Steamshim Launcher (`code/steamshim/launcher/steamshim_parent_linux.c`):**
   - Native Linux Steam Achievements, Stats, Workshop, and Steam Rich Presence via `./launcher # %command%`.
+
+---
+
+## Windows x64 portable build
+
+From Linux, `./build-windows.sh` cross-builds native Windows binaries and creates `dist/RealRTCW-Sofia-Windows-x64.zip` using a Fedora Distrobox (`REALRTCW_DISTROBOX`, default `fedora`). It needs MinGW-w64 C/C++, `make`, `glslc`, Python, `zip`, and `unzip`; for example, Fedora provides the compiler in `mingw64-gcc-c++`. The ZIP includes the Vulkan and OpenGL renderers, game modules, SDL3, OpenAL Soft, and FFmpeg DLLs.
+
+Set `FFMPEG_WINDOWS_DIR` to an extracted Windows x64 **shared** FFmpeg development build containing `include/`, `lib/`, `bin/`, and `LICENSE.txt` (the [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases) LGPL shared FFmpeg 8.1 SDK was used for the current package). The script defaults to `.deps/ffmpeg-windows` and uses its import libraries and runtime DLLs. It also requires `~/.realrtcw/main/zzzz_sofia_blood.pk3`, or a path supplied via `SOFIA_BLOOD_PK3`. `SOFIA_WINDOWS_BUILD_DIR`, `SOFIA_WINDOWS_OUTPUT_DIR`, and `SOFIA_WINDOWS_JOBS` are optional; the script refuses to overwrite an existing ZIP. Source, build, and FFmpeg SDK paths cannot contain spaces because of the Makefile.
+
+Extract the ZIP into a **writable** RealRTCW installation with your own game data. Original game PK3s are not included. The Sofia blood PK3 is included in `main/`; portable builds write Sofia and game configs, saves, and downloaded PK3s into the game directory instead of Documents or AppData. Configs are generated when the game runs. Normal Windows and Linux builds keep their existing paths.
 
 ---
 

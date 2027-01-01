@@ -958,18 +958,18 @@ static void CG_LoadPickupNames( void ) {
 		if ( !Q_stricmp( token, "---" ) ) {   // no name.  use hardcoded value
 			if ( bg_itemlist[i].pickup_name && strlen( bg_itemlist[i].pickup_name ) ) {
 				if ( bg_itemlist[i].giType == IT_WEAPON ) {
-					SofiaDiscord_FormatWeaponName( bg_itemlist[i].pickup_name, cgs.itemPrintNames[i], MAX_QPATH );
+					SofiaDiscord_FormatWeaponHudName( bg_itemlist[i].pickup_name, cgs.itemPrintNames[i], sizeof( cgs.itemPrintNames[i] ) );
 				} else {
-					Com_sprintf( cgs.itemPrintNames[i], MAX_QPATH, "%s", bg_itemlist[ i ].pickup_name );
+					Com_sprintf( cgs.itemPrintNames[i], sizeof( cgs.itemPrintNames[i] ), "%s", bg_itemlist[ i ].pickup_name );
 				}
 			} else {
 				cgs.itemPrintNames[i][0] = 0;
 			}
 		} else {
 			if ( bg_itemlist[i].giType == IT_WEAPON && bg_itemlist[i].pickup_name && strlen( bg_itemlist[i].pickup_name ) ) {
-				SofiaDiscord_FormatWeaponName( bg_itemlist[i].pickup_name, cgs.itemPrintNames[i], MAX_QPATH );
+				SofiaDiscord_FormatWeaponHudName( bg_itemlist[i].pickup_name, cgs.itemPrintNames[i], sizeof( cgs.itemPrintNames[i] ) );
 			} else {
-				Com_sprintf( cgs.itemPrintNames[i], MAX_QPATH, "%s", token );
+				Com_sprintf( cgs.itemPrintNames[i], sizeof( cgs.itemPrintNames[i] ), "%s", token );
 			}
 		}
 	}

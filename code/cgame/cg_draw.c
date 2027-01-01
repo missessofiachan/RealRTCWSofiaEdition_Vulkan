@@ -4771,21 +4771,18 @@ void CG_DrawWeaponWheel( void ) {
 		color[3] = 1.0f;
 
 		if ( weaponName && weaponName[0] ) {
-			w = CG_DrawStrlen( weaponName ) * 10;
-
 #ifdef LOCALISATION
-			CG_DrawStringExt2(
-				cx - ( w * 0.5f ),
-				cy + 20.0f,
-				CG_TranslateString( weaponName ),
-				color,
-				qfalse,
-				qtrue,
-				10,
-				10,
-				0
-			);
-#else
+			weaponName = CG_TranslateString( weaponName );
+#endif
+			int charWidth = 10;
+			int length = CG_DrawStrlen( weaponName );
+			if ( length > 0 && length * charWidth > ( cx - 8.0f ) * 2.0f ) {
+				charWidth = (int)( ( cx - 8.0f ) * 2.0f / length );
+				if ( charWidth < 1 ) {
+					charWidth = 1;
+				}
+			}
+			w = length * charWidth;
 			CG_DrawStringExt2(
 				cx - ( w * 0.5f ),
 				cy + 20.0f,
@@ -4793,11 +4790,10 @@ void CG_DrawWeaponWheel( void ) {
 				color,
 				qfalse,
 				qtrue,
-				10,
+				charWidth,
 				10,
 				0
 			);
-#endif
 		}
 
 		if ( ammoText[0] ) {

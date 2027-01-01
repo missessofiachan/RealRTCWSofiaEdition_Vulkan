@@ -1785,7 +1785,7 @@ typedef struct {
 
 	char ignoredSubtitles[255][255];
 
-	char itemPrintNames[MAX_ITEMS][32];             //----(SA)	added
+	char itemPrintNames[MAX_ITEMS][MAX_QPATH];      //----(SA)	added
 
 	int cursorX;
 	int cursorY;

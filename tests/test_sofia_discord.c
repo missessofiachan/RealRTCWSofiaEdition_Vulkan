@@ -69,6 +69,33 @@ static void test_format_map_name( void ) {
 	assert( strcmp( out, "Custom Bunker 01" ) == 0 );
 }
 
+static void test_weapon_names( void ) {
+	char out[64];
+	char tiny[8];
+	sofiaRpcSnapshot_t snap;
+	sofiaRpcCard_t card;
+
+	SofiaDiscord_FormatWeaponHudName( "MP40", out, sizeof( out ) );
+	assert( strcmp( out, "Maschinenpistole 40 (MP 40)" ) == 0 );
+	SofiaDiscord_FormatWeaponHudName( "MP44", out, sizeof( out ) );
+	assert( strcmp( out, "Sturmgewehr 44 (StG 44)" ) == 0 );
+	SofiaDiscord_FormatWeaponHudName( "FG42 Paratroop Rifle", out, sizeof( out ) );
+	assert( strcmp( out, "Fallschirmjaegergewehr 42 (FG 42)" ) == 0 );
+	assert( strlen( out ) > 31 );
+	SofiaDiscord_FormatWeaponHudName( "ppsh", out, sizeof( out ) );
+	assert( strcmp( out, "Pistolet-Pulemyot Shpagina (PPSh-41)" ) == 0 );
+	SofiaDiscord_FormatWeaponName( "FG42 Paratroop Rifle", out, sizeof( out ) );
+	assert( strcmp( out, "Fallschirmj\xC3\xA4gergewehr 42 (FG 42)" ) == 0 );
+	SofiaDiscord_FormatWeaponHudName( "Mod Blaster", out, sizeof( out ) );
+	assert( strcmp( out, "Mod Blaster" ) == 0 );
+	SofiaDiscord_FormatWeaponHudName( "MP40", tiny, sizeof( tiny ) );
+	assert( tiny[sizeof( tiny ) - 1] == '\0' );
+	memset( &snap, 0, sizeof( snap ) );
+	snprintf( snap.rawState, sizeof( snap.rawState ), "escape1|85|MP44|0|0|0|0|0|0|0|0" );
+	SofiaDiscord_BuildCard( &snap, &card );
+	assert( strstr( card.state, "Sturmgewehr 44 (StG 44)" ) != NULL );
+}
+
 static void test_emojis_and_difficulty( void ) {
 	assert( strcmp( SofiaDiscord_DifficultyName( 0 ), "Can I Play, Daddy?" ) == 0 );
 	assert( strcmp( SofiaDiscord_DifficultyName( 2 ), "Bring 'em On!" ) == 0 );
@@ -158,6 +185,7 @@ static void test_build_card_and_json( void ) {
 
 int main( void ) {
 	test_parse_rpc_state();
+	test_weapon_names();
 	test_format_map_name();
 	test_emojis_and_difficulty();
 	test_clean_mod_description();

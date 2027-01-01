@@ -4669,14 +4669,20 @@ static void FS_Startup( const char *gameName )
 
 
 	fs_debug = Cvar_Get( "fs_debug", "0", 0 );
+#if defined(_WIN32) && defined(SOFIA_WINDOWS_PORTABLE)
+	fs_basepath = Cvar_Get ("fs_basepath", Sys_DefaultHomePath(), CVAR_INIT|CVAR_PROTECTED );
+#else
 	fs_basepath = Cvar_Get ("fs_basepath", Sys_DefaultInstallPath(), CVAR_INIT|CVAR_PROTECTED );
+#endif
 	fs_basegame = Cvar_Get( "fs_basegame", "", CVAR_INIT );
 	homePath = Sys_DefaultHomePath();
 	if (!homePath || !homePath[0]) {
 		homePath = fs_basepath->string;
 	}
 	fs_homepath = Cvar_Get ("fs_homepath", homePath, CVAR_INIT|CVAR_PROTECTED );
+#ifndef _WIN32
 	fs_pk3Cache = Cvar_Get ("fs_pk3Cache", "1", CVAR_ARCHIVE );
+#endif
 	fs_gamedirvar = Cvar_Get( "fs_game", "", CVAR_INIT | CVAR_SYSTEMINFO );
 
 	if (!gameName[0]) {
